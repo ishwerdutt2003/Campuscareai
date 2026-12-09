@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}My Document Requests | CampusCare AI{% endblock %}
+{% block page_heading %}My Document Clearance & Certificates{% endblock %}
+
+{% block content %}
+
+<div class="panel">
+    <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h3>Official University Documents & Certificates 📜</h3>
+            <p>Track your online clearance status. Download digitally signed institutional certificates instantly without visiting admin offices.</p>
+        </div>
+        <a href="{{ url_for('request_document') }}" class="btn-primary" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 18px;">
+            + Apply for New Certificate
+        </a>
+    </div>
+
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ref / Date</th>
+                    <th>Document Type</th>
+                    <th>Purpose Stated</th>
+                    <th>Clearance Stage</th>
+                    <th>Official Remarks</th>
+                    <th>Download Certificate</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in requests %}
+                <tr>
+                    <td>
+                        <strong style="color: #1e3a8a;">#DOC-{{ req['id'] }}</strong>
+                        <div class="table-subtext">{{ req['created_at'][:10] }}</div>
+                        {% if req['certificate_no'] %}
+                        <div style="font-family: monospace; font-size: 10px; color: #059669; font-weight: 700; margin-top: 2px;">
+                            {{ req['certificate_no'] }}
+                        </div>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <span style="font-weight: 700; color: #0f172a; font-size: 13px;">{{ req['doc_type'] }}</span>
+                        {% if req['supporting_doc'] %}
+                        <div style="margin-top: 4px;">
+                            <a href="{{ url_for('static', filename='uploads/' ~ req['supporting_doc']) }}" target="_blank" style="font-size: 10.5px; color: #2563eb; text-decoration: none;">
+                                📎 View Attachment
+                            </a>
+                        </div>
+                        {% endif %}
+                    </td>
+
+                    <td style="max-width: 200px; font-size: 12px; color: #475569;">
+                        {{ req['purpose'] }}
+                    </td>
+
+                    <td>
+                        {% if req['status'] == 'Approved & Issued' %}
+                        <span class="status-badge status-resolved" style="font-size: 11px;">
+                            ✓ Approved & Issued
+                        </span>
+                        <div style="font-size: 10px; color: #059669; font-weight: 600; margin-top: 3px;">
+                            Cleared by HOD & Dean
+                        </div>
+                        {% elif req['status'] == 'HOD Approved / Pending Dean' %}
+                        <span class="status-badge status-progress" style="font-size: 11px;">
+                            ⚡ Step 1 Cleared: HOD Verified
+                        </span>
+                        <div style="font-size: 10px; color: #b45309; font-weight: 600; margin-top: 3px;">
+                            Pending Final Dean Signature
+                        </div>
+                        {% elif req['status'] == 'Rejected' %}
+                        <span class="status-badge status-rejected" style="font-size: 11px;">
+                            ✕ Not Approved
+                        </span>
+                        {% else %}
+                        <span class="status-badge status-pending" style="font-size: 11px;">
+                            ⏳ Pending HOD Review
+                        </span>
+                        <div style="font-size: 10px; color: #64748b; margin-top: 3px;">
+                            Under Academic Verification
+                        </div>
+                        {% endif %}
+                    </td>
+
+                    <td style="font-size: 11.5px; max-width: 180px;">
+                        {% if req['dean_remarks'] %}
+                        <span style="color: #0f172a; font-weight: 600;">Dean:</span> {{ req['dean_remarks'] }}<br>
+                        {% endif %}
+                        {% if req['hod_remarks'] %}
+                        <span style="color: #475569;">HOD:</span> {{ req['hod_remarks'] }}
+                        {% endif %}
+                        {% if not req['hod_remarks'] and not req['dean_remarks'] %}
+                        <span style="color: #94a3b8; font-style: italic;">Application queued</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if req['status'] == 'Approved & Issued' %}
+                        <a href="{{ url_for('view_certificate', req_id=req['id']) }}" class="btn-primary" target="_blank" style="margin-top: 0; width: auto; font-size: 11px; padding: 6px 12px; background: #059669; border-color: #059669; box-shadow: 0 2px 5px rgba(5,150,105,0.25);">
+                            📜 View & Download Certificate
+                        </a>
+                        {% else %}
+                        <button class="btn-outline" disabled style="opacity: 0.5; font-size: 11px; padding: 6px 10px; cursor: not-allowed;">
+                            🔒 Pending Approval
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="empty-state">
+                        <div class="empty-icon">📜</div>
+                        <h3>No document requisitions yet</h3>
+                        <p>Need a Bonafide Certificate, Character Certificate, or Fee Clearance? Apply online now!</p>
+                        <a href="{{ url_for('request_document') }}" class="btn-primary" style="display: inline-flex; width: auto; margin-top: 10px;">
+                            Apply for Document
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

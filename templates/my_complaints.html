@@ -1,0 +1,574 @@
+{% extends "base.html" %}
+
+{% block title %}My Complaints | CampusCare AI
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const cards = document.querySelectorAll("#studentStatsGrid .stat-card-clickable");
+    const rows = document.querySelectorAll(".student-complaint-row");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let activeFilter = urlParams.get("status") || "all";
+
+    function applyFilter(filterVal) {
+        activeFilter = filterVal;
+        cards.forEach(function (c) {
+            if (c.getAttribute("data-my-filter") === activeFilter) {
+                c.classList.add("active-filter");
+            } else {
+                c.classList.remove("active-filter");
+            }
+        });
+
+        rows.forEach(function (r) {
+            const rowStatus = r.getAttribute("data-status");
+            if (activeFilter === "all" || rowStatus === activeFilter) {
+                r.style.display = "";
+            } else {
+                r.style.display = "none";
+            }
+        });
+    }
+
+    cards.forEach(function (c) {
+        c.addEventListener("click", function () {
+            const f = c.getAttribute("data-my-filter");
+            applyFilter(f);
+        });
+    });
+
+    applyFilter(activeFilter);
+});
+</script>
+
+{% endblock %}
+{% block page_heading %}My Complaints
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const cards = document.querySelectorAll("#studentStatsGrid .stat-card-clickable");
+    const rows = document.querySelectorAll(".student-complaint-row");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let activeFilter = urlParams.get("status") || "all";
+
+    function applyFilter(filterVal) {
+        activeFilter = filterVal;
+        cards.forEach(function (c) {
+            if (c.getAttribute("data-my-filter") === activeFilter) {
+                c.classList.add("active-filter");
+            } else {
+                c.classList.remove("active-filter");
+            }
+        });
+
+        rows.forEach(function (r) {
+            const rowStatus = r.getAttribute("data-status");
+            if (activeFilter === "all" || rowStatus === activeFilter) {
+                r.style.display = "";
+            } else {
+                r.style.display = "none";
+            }
+        });
+    }
+
+    cards.forEach(function (c) {
+        c.addEventListener("click", function () {
+            const f = c.getAttribute("data-my-filter");
+            applyFilter(f);
+        });
+    });
+
+    applyFilter(activeFilter);
+});
+</script>
+
+{% endblock %}
+
+{% block content %}
+
+<!-- Student Complaints Summary (Click to Filter Instantly) -->
+<div class="stats-grid" id="studentStatsGrid">
+
+    <div class="stat-card stat-card-clickable theme-all active-filter" data-my-filter="all" tabindex="0" role="button" aria-label="Show All Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div class="stat-info">
+                <p>Total Complaints</p>
+                <h2>{{ complaints|length }}</h2>
+            </div>
+            <div class="stat-icon" style="background: #eff6ff; color: #1d4ed8;">📋</div>
+        </div>
+        <div class="click-hint" style="color: #2563eb;">Click to show all &rarr;</div>
+    </div>
+
+    <div class="stat-card stat-card-clickable theme-pending" data-my-filter="Pending" tabindex="0" role="button" aria-label="Filter Pending Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div class="stat-info">
+                <p>Pending Review</p>
+                <h2 style="color: #b45309;">
+                    {{ complaints|selectattr('status', 'equalto', 'Pending')|list|length }}
+                </h2>
+            </div>
+            <div class="stat-icon" style="background: #fffbeb; color: #d97706;">⏳</div>
+        </div>
+        <div class="click-hint" style="color: #b45309;">Click to filter pending &rarr;</div>
+    </div>
+
+    <div class="stat-card stat-card-clickable theme-progress" data-my-filter="In Progress" tabindex="0" role="button" aria-label="Filter In Progress Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div class="stat-info">
+                <p>In Progress</p>
+                <h2 style="color: #0284c7;">
+                    {{ complaints|selectattr('status', 'equalto', 'In Progress')|list|length }}
+                </h2>
+            </div>
+            <div class="stat-icon" style="background: #f0f9ff; color: #0284c7;">🔄</div>
+        </div>
+        <div class="click-hint" style="color: #0284c7;">Click to filter in progress &rarr;</div>
+    </div>
+
+    <div class="stat-card stat-card-clickable theme-resolved" data-my-filter="Resolved" tabindex="0" role="button" aria-label="Filter Resolved Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div class="stat-info">
+                <p>Resolved</p>
+                <h2 style="color: #059669;">
+                    {{ complaints|selectattr('status', 'equalto', 'Resolved')|list|length }}
+                </h2>
+            </div>
+            <div class="stat-icon" style="background: #ecfdf5; color: #059669;">✅</div>
+        </div>
+        <div class="click-hint" style="color: #059669;">Click to filter resolved &rarr;</div>
+    </div>
+
+</div>
+
+<div class="panel">
+
+    <div class="panel-header">
+        <div>
+            <h3>Complaint History & Live Tracking</h3>
+            <p>Track real-time resolution timeline, attached evidence, and administrative updates.</p>
+        </div>
+
+        <a href="{{ url_for('submit_complaint') }}" class="btn-primary" style="display:inline-flex; width:auto;">
+            ➕ Submit New Complaint
+        </a>
+    </div>
+
+    <div class="table-container">
+
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID / Ref</th>
+                    <th>Complaint Title</th>
+                    <th>Category</th>
+                    <th>Priority & SLA</th>
+                    <th>Evidence</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th>Live Tracker</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for complaint in complaints %}
+                <tr class="student-complaint-row" data-status="{{ complaint['status'] }}" data-title="{{ complaint['title']|lower }} {{ complaint['description']|lower }} {{ complaint['category']|lower }}">
+                    <td>
+                        <strong>#{{ complaint['id'] }}</strong>
+                        <div class="table-subtext" style="font-family: monospace;">{{ complaint['complaint_id'] or 'CMP-' ~ complaint['id'] }}</div>
+                    </td>
+
+                    <td>
+                        <strong>{{ complaint['title'] }}</strong>
+                        <div class="table-subtext">
+                            {{ complaint['description'][:70] }}{% if complaint['description']|length > 70 %}...{% endif %}
+                        </div>
+                        {% if complaint['scheduled_slot'] %}
+                        <div style="margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 3px 8px; font-size: 11px; color: #1e40af; font-weight: 600;">
+                            <span>🗓️ AI Resolution Slot: <strong>{{ complaint['scheduled_date'] }} ({{ complaint['scheduled_slot'] }})</strong></span>
+                            {% if complaint['assigned_to'] %}
+                            <span style="color: #475569;">&bull; 👷 {{ complaint['assigned_to'] }}{% if complaint['tech_phone'] %} (📞 {{ complaint['tech_phone'] }}){% endif %}</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <span class="category-tag">
+                            {{ complaint['category'] or 'Other' }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <span class="priority-badge
+                                {% if complaint['priority'] == 'High' %}
+                                    priority-high
+                                {% elif complaint['priority'] == 'Low' %}
+                                    priority-low
+                                {% else %}
+                                    priority-medium
+                                {% endif %}">
+                                {{ complaint['priority'] or 'Medium' }}
+                            </span>
+                            <small class="sla-chip">⚡ SLA: {{ complaint['sla_hours'] or 48 }}h</small>
+                        </div>
+                    </td>
+
+                    <td>
+                        {% if complaint['attachment'] %}
+                            <a href="{{ url_for('static', filename='uploads/' ~ complaint['attachment']) }}"
+                               target="_blank"
+                               class="evidence-thumbnail-link"
+                               title="Click to view evidence">
+                                📸 View Photo
+                            </a>
+                        {% else %}
+                            <span class="muted-text">None</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <span class="status-badge
+                            {% if complaint['status'] == 'Resolved' %}
+                                status-resolved
+                            {% elif complaint['status'] == 'In Progress' %}
+                                status-progress
+                            {% elif complaint['status'] == 'Rejected' %}
+                                status-rejected
+                            {% else %}
+                                status-pending
+                            {% endif %}">
+                            {{ complaint['status'] or 'Pending' }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <small>{{ complaint['created_at'][:10] }}<br>{{ complaint['created_at'][11:16] }}</small>
+                    </td>
+
+                    <td>
+                        <button type="button"
+                                class="btn-tracker"
+                                onclick="toggleTimeline('timeline-{{ complaint['id']}}')">
+                            📊 Live Tracker
+                        </button>
+                    </td>
+                </tr>
+
+                <!-- Collapsible Live Visual Progress Stepper -->
+                <tr id="timeline-{{ complaint['id'] }}" class="timeline-row" style="display: none;">
+                    <td colspan="8">
+                        <div class="timeline-container">
+                            <div class="timeline-header">
+                                <h4>Resolution Progress Tracker · Ref: {{ complaint['complaint_id'] or 'CMP-' ~ complaint['id'] }}</h4>
+                                <button type="button" class="btn-print-slip"
+                                        data-id="{{ complaint['id'] }}"
+                                        data-ref="{{ complaint['complaint_id'] or 'CMP-' ~ complaint['id'] }}"
+                                        data-title="{{ complaint['title'] }}"
+                                        data-category="{{ complaint['category'] }}"
+                                        data-status="{{ complaint['status'] }}"
+                                        data-date="{{ complaint['created_at'] }}"
+                                        data-remark="{{ complaint['admin_response'] or 'Under Investigation' }}"
+                                        onclick="printReceiptFromBtn(this)">
+                                    🖨️ Print Receipt Slip
+                                </button>
+                            </div>
+
+                            {% if complaint['scheduled_slot'] or complaint['assigned_to'] %}
+                            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                <div>
+                                    <strong style="color: #166534; font-size: 12.5px;">👷 Assigned Campus Technician:</strong>
+                                    <span style="color: #15803d; font-weight: 700; font-size: 13px;">{{ complaint['assigned_to'] or 'Duty Maintenance Team' }}</span>
+                                    {% if complaint['tech_trade'] %}<span style="color: #475569; font-size: 11.5px;">({{ complaint['tech_trade'] }})</span>{% endif %}
+                                    {% if complaint['tech_phone'] %}<span style="color: #0369a1; font-weight: 700; font-size: 12px; margin-left: 8px;">📞 {{ complaint['tech_phone'] }}</span>{% endif %}
+                                </div>
+                                {% if complaint['scheduled_slot'] %}
+                                <div style="background: #ffffff; border: 1px solid #86efac; border-radius: 6px; padding: 4px 10px; font-size: 12px; color: #166534; font-weight: 700;">
+                                    🗓️ Scheduled Visit Slot: {{ complaint['scheduled_date'] }} &bull; {{ complaint['scheduled_slot'] }}
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+
+                            <!-- FEATURE 2: 5-STEP SWIGGY/AMAZON STYLE VISUAL TRACKER -->
+                            <div class="stepper" style="margin: 16px 0;">
+                                <!-- Step 1: Lodged -->
+                                <div class="step-item completed">
+                                    <div class="step-circle">✓</div>
+                                    <div class="step-label">
+                                        <strong>1. Lodged</strong>
+                                        <small>{{ complaint['created_at'][:10] if complaint['created_at'] else 'Day 1' }}</small>
+                                    </div>
+                                </div>
+
+                                <div class="step-connector {% if complaint['status'] in ['Pending', 'In Progress', 'Resolved', 'Closed'] %}active{% endif %}"></div>
+
+                                <!-- Step 2: Under Review -->
+                                <div class="step-item {% if complaint['status'] in ['In Progress', 'Resolved', 'Closed'] %}completed{% else %}active{% endif %}">
+                                    <div class="step-circle">{% if complaint['status'] in ['In Progress', 'Resolved', 'Closed'] %}✓{% else %}2{% endif %}</div>
+                                    <div class="step-label">
+                                        <strong>2. Department Review</strong>
+                                        <small>{{ complaint['category'] }} (SLA {{ complaint['sla_hours'] or 48 }}h)</small>
+                                    </div>
+                                </div>
+
+                                <div class="step-connector {% if complaint['assigned_to'] or complaint['status'] in ['In Progress', 'Resolved', 'Closed'] %}active{% endif %}"></div>
+
+                                <!-- Step 3: Duty Technician Assigned -->
+                                <div class="step-item {% if complaint['assigned_to'] or complaint['status'] in ['Resolved', 'Closed'] %}completed{% elif complaint['status'] == 'In Progress' %}active{% else %}pending{% endif %}">
+                                    <div class="step-circle">{% if complaint['assigned_to'] or complaint['status'] in ['Resolved', 'Closed'] %}✓{% elif complaint['status'] == 'In Progress' %}🔧{% else %}3{% endif %}</div>
+                                    <div class="step-label">
+                                        <strong>3. Technician Assigned</strong>
+                                        <small>{{ complaint['assigned_to'] or 'Duty Staff Pool' }}</small>
+                                    </div>
+                                </div>
+
+                                <div class="step-connector {% if complaint['status'] in ['Resolved', 'Closed'] %}active{% elif complaint['status'] == 'In Progress' %}active{% endif %}"></div>
+
+                                <!-- Step 4: Action & Repair -->
+                                <div class="step-item {% if complaint['status'] in ['Resolved', 'Closed'] %}completed{% elif complaint['status'] == 'In Progress' %}active{% else %}pending{% endif %}">
+                                    <div class="step-circle">{% if complaint['status'] in ['Resolved', 'Closed'] %}✓{% elif complaint['status'] == 'In Progress' %}⚙️{% else %}4{% endif %}</div>
+                                    <div class="step-label">
+                                        <strong>4. Repair in Action</strong>
+                                        <small>{% if complaint['scheduled_slot'] %}{{ complaint['scheduled_slot'] }}{% else %}Field Action{% endif %}</small>
+                                    </div>
+                                </div>
+
+                                <div class="step-connector {% if complaint['status'] in ['Resolved', 'Closed'] %}active{% endif %}"></div>
+
+                                <!-- Step 5: OTP Verified Closure -->
+                                <div class="step-item {% if complaint['otp_verified'] or complaint['status'] == 'Closed' %}completed{% elif complaint['status'] == 'Resolved' %}active{% else %}pending{% endif %}">
+                                    <div class="step-circle">{% if complaint['otp_verified'] or complaint['status'] == 'Closed' %}✅{% elif complaint['status'] == 'Resolved' %}🔐{% else %}5{% endif %}</div>
+                                    <div class="step-label">
+                                        <strong>5. Student OTP Closure</strong>
+                                        <small>{% if complaint['otp_verified'] %}Verified & Closed{% elif complaint['status'] == 'Resolved' %}Ready for OTP{% else %}Anti-Fraud Protection{% endif %}</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- FEATURE 1: ANTI-FRAUD STUDENT RESOLUTION OTP BANNER -->
+                            <div class="otp-closure-banner" style="background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 1px solid #fde68a; border-left: 5px solid #f59e0b; border-radius: 8px; padding: 12px 16px; margin: 14px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                                <div>
+                                    <div style="font-size: 11px; font-weight: 800; color: #92400e; text-transform: uppercase; letter-spacing: 0.5px;">🔐 Anti-Fraud Student Closure OTP</div>
+                                    <div style="display: flex; align-items: center; gap: 8px; margin-top: 4px;">
+                                        <span style="font-size: 12.5px; color: #78350f; font-weight: 600;">Your Secret Resolution OTP:</span>
+                                        <span class="otp-digit-pill" style="background: #1e3a8a; color: #fff; font-family: monospace; font-size: 16px; font-weight: 900; letter-spacing: 2px; padding: 2px 10px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">{{ complaint['closure_otp'] or '5839' }}</span>
+                                    </div>
+                                    <small style="color: #92400e; font-size: 11px; display: block; margin-top: 3px;">⚠️ Technician ko ye OTP tabhi dein jab repair ka kaam physically ho chuka ho aur aap satisfied hon.</small>
+                                </div>
+
+                                <div>
+                                    {% if complaint['status'] in ['Resolved', 'Closed'] and not complaint['otp_verified'] %}
+                                    <button type="button" onclick="verifyStudentOtpDirect({{ complaint['id'] }})" class="btn-primary" style="margin: 0; width: auto; font-size: 12px; padding: 7px 16px; background: #059669; border-color: #059669; font-weight: 700;">
+                                        ✓ I Confirm Resolution (Close Ticket)
+                                    </button>
+                                    {% elif complaint['otp_verified'] or complaint['status'] == 'Closed' %}
+                                    <span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px;">
+                                        ✅ Resolution Verified with Student OTP
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- FEATURE 7: CSAT STUDENT HAPPINESS INDEX (5-STAR SERVICE RATING) -->
+                            {% if complaint['status'] in ['Resolved', 'Closed'] %}
+                            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin: 12px 0;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                    <div>
+                                        <strong style="color: #0f172a; font-size: 13px;">🌟 NAAC Accreditation Service Quality Rating (CSAT)</strong>
+                                        <p style="margin: 2px 0 0; color: #64748b; font-size: 11.5px;">Your rating directly evaluates the duty staff for university performance appraisal.</p>
+                                    </div>
+
+                                    {% if complaint['rating'] %}
+                                    <div style="font-size: 13px; font-weight: 800; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 4px 12px; border-radius: 6px;">
+                                        ⭐ You Rated: {{ complaint['rating'] }}/5 {% if complaint['student_feedback'] %}- "{{ complaint['student_feedback'] }}"{% endif %}
+                                    </div>
+                                    {% else %}
+                                    <div id="csatBox-{{ complaint['id'] }}" style="display: flex; align-items: center; gap: 6px;">
+                                        <span style="font-size: 12px; font-weight: 700; color: #475569;">Tap to rate:</span>
+                                        <div style="font-size: 22px; color: #f59e0b; cursor: pointer; display: flex; gap: 4px;">
+                                            <span onclick="submitCSAT({{ complaint['id'] }}, 1)" title="1 Star">★</span>
+                                            <span onclick="submitCSAT({{ complaint['id'] }}, 2)" title="2 Stars">★</span>
+                                            <span onclick="submitCSAT({{ complaint['id'] }}, 3)" title="3 Stars">★</span>
+                                            <span onclick="submitCSAT({{ complaint['id'] }}, 4)" title="4 Stars">★</span>
+                                            <span onclick="submitCSAT({{ complaint['id'] }}, 5)" title="5 Stars">★</span>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            <!-- Remarks & Multi-Channel Notice -->
+                            <div class="timeline-footer">
+                                <div class="admin-note-block">
+                                    <strong>Official Admin Remark:</strong>
+                                    <span>{{ complaint['admin_response'] or 'No administrative notes submitted yet. Investigation is in progress.' }}</span>
+                                </div>
+                                <div class="channel-notice">
+                                    <span>📲 SMS Updates: <strong>Active</strong></span>
+                                    <span>📧 Email Alerts: <strong>Delivered</strong></span>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+
+                {% else %}
+                <tr>
+                    <td colspan="8" class="empty-state">
+                        <div class="empty-icon">📭</div>
+                        <h3>No Complaints Found</h3>
+                        <p>You have not registered any campus issues yet.</p>
+                        <a href="{{ url_for('submit_complaint') }}" class="btn-primary" style="display:inline-flex; width:auto; margin-top:10px;">
+                            Submit a Complaint
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+        </table>
+
+    </div>
+
+</div>
+
+<script>
+function toggleTimeline(id) {
+    const row = document.getElementById(id);
+    if (row) {
+        row.style.display = (row.style.display === "none") ? "table-row" : "none";
+    }
+}
+
+
+function verifyStudentOtpDirect(cid) {
+    if (!confirm("Are you sure you want to verify resolution and close this complaint?")) return;
+    fetch("/api/verify-closure-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ complaint_id: cid, student_confirm: true })
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(data.message || "Resolution verified!");
+        window.location.reload();
+    })
+    .catch(err => alert("Error verifying resolution."));
+}
+
+function submitCSAT(cid, stars) {
+    const feedback = prompt(`You selected ${stars}★ rating. Any comment for university maintenance team (Optional):`, "Prompt service & resolved properly");
+    fetch("/api/submit-feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ complaint_id: cid, rating: stars, feedback: feedback || "" })
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(data.message || "Feedback submitted!");
+        const box = document.getElementById("csatBox-" + cid);
+        if (box) {
+            box.innerHTML = `<span style="color:#059669; font-weight:800;">✓ Rated ${stars}/5 Star! Thank you.</span>`;
+        }
+    })
+    .catch(err => alert("Error submitting feedback."));
+}
+
+function printReceiptFromBtn(btn) {
+    printReceipt(
+        btn.dataset.id,
+        btn.dataset.ref,
+        btn.dataset.title,
+        btn.dataset.category,
+        btn.dataset.status,
+        btn.dataset.date,
+        btn.dataset.remark
+    );
+}
+
+function printReceipt(id, ref, title, category, status, date, remarks) {
+    const printWindow = window.open('', '', 'width=750,height=600');
+    printWindow.document.write(`
+        <html>
+        <head>
+            <title>CampusCare Complaint Slip #${id}</title>
+            <style>
+                body { font-family: 'Segoe UI', Arial, sans-serif; padding: 30px; color: #202b45; }
+                .slip-header { border-bottom: 2px solid #3156d3; padding-bottom: 15px; margin-bottom: 20px; text-align: center; }
+                .slip-header h2 { margin: 0; color: #3156d3; }
+                .slip-header p { margin: 4px 0 0; font-size: 13px; color: #666; }
+                .slip-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+                .slip-table td { padding: 9px 12px; border-bottom: 1px solid #eee; }
+                .slip-table td.label { font-weight: bold; width: 35%; color: #555; background: #fafafa; }
+                .footer { margin-top: 30px; text-align: center; font-size: 11px; color: #888; border-top: 1px dashed #ccc; padding-top: 12px; }
+            </style>
+        </head>
+        <body>
+            <div class="slip-header">
+                <h2>CampusCare AI · Shri Vishwakarma Skill University</h2>
+                <p>Official Grievance Acknowledgment & Tracking Receipt</p>
+            </div>
+            <table class="slip-table">
+                <tr><td class="label">Reference ID</td><td><strong>${ref}</strong> (DB #${id})</td></tr>
+                <tr><td class="label">Complaint Title</td><td>${title}</td></tr>
+                <tr><td class="label">Category</td><td>${category}</td></tr>
+                <tr><td class="label">Current Status</td><td><strong>${status}</strong></td></tr>
+                <tr><td class="label">Date Lodged</td><td>${date}</td></tr>
+                <tr><td class="label">Admin Remark</td><td>${remarks || 'Under Investigation'}</td></tr>
+                <tr><td class="label">Multi-Channel Alerts</td><td>In-App, SMS, and Email Enabled</td></tr>
+            </table>
+            <div class="footer">
+                This is a computer-generated receipt for university records. CampusCare AI &copy; 2026.
+            </div>
+            <script>window.print();<\/script>
+        </body>
+        </html>
+    `);
+    printWindow.document.close();
+}
+</script>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const cards = document.querySelectorAll("#studentStatsGrid .stat-card-clickable");
+    const rows = document.querySelectorAll(".student-complaint-row");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let activeFilter = urlParams.get("status") || "all";
+
+    function applyFilter(filterVal) {
+        activeFilter = filterVal;
+        cards.forEach(function (c) {
+            if (c.getAttribute("data-my-filter") === activeFilter) {
+                c.classList.add("active-filter");
+            } else {
+                c.classList.remove("active-filter");
+            }
+        });
+
+        rows.forEach(function (r) {
+            const rowStatus = r.getAttribute("data-status");
+            if (activeFilter === "all" || rowStatus === activeFilter) {
+                r.style.display = "";
+            } else {
+                r.style.display = "none";
+            }
+        });
+    }
+
+    cards.forEach(function (c) {
+        c.addEventListener("click", function () {
+            const f = c.getAttribute("data-my-filter");
+            applyFilter(f);
+        });
+    });
+
+    applyFilter(activeFilter);
+});
+</script>
+
+{% endblock %}

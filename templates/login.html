@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Login | CampusCare AI{% endblock %}
+
+{% block auth_content %}
+
+<div class="auth-page">
+
+    <div class="auth-left">
+        <div class="auth-brand">
+            <span class="brand-icon">C</span>
+            <span>
+                <strong>CampusCare AI</strong>
+                <small>UNIVERSITY COMPLAINT PORTAL</small>
+            </span>
+        </div>
+
+        <div class="auth-hero">
+            <div class="hero-badge">✦ AI-POWERED PLATFORM</div>
+
+            <h1>Your Voice.<br>
+                <span>Our Responsibility.</span>
+            </h1>
+
+            <p>
+                A smarter way to report campus issues, track complaints,
+                and help build a better university experience.
+            </p>
+
+            <div class="feature-item">
+                <span class="feature-icon">✓</span>
+                AI-powered complaint categorization
+            </div>
+
+            <div class="feature-item">
+                <span class="feature-icon">✓</span>
+                Real-time complaint status tracking
+            </div>
+
+            <div class="feature-item">
+                <span class="feature-icon">✓</span>
+                Transparent complaint management
+            </div>
+        </div>
+
+        <div class="auth-university">
+            Shri Vishwakarma Skill University<br>
+            <span>Dudhola, Palwal, Haryana</span>
+        </div>
+    </div>
+
+    <div class="auth-right">
+
+        <div class="auth-card">
+
+            <!-- Role Selector Tabs -->
+            <div class="role-switch-container">
+                <div class="role-switch-tabs" role="tablist">
+                    <button type="button"
+                            class="role-switch-btn {% if active_role != 'admin' %}active{% endif %}"
+                            id="tab-btn-student"
+                            onclick="switchRole('student')"
+                            role="tab"
+                            aria-selected="{% if active_role != 'admin' %}true{% else %}false{% endif %}">
+                        <span class="role-tab-icon">🎓</span>
+                        <span class="role-tab-label">Student Login</span>
+                    </button>
+
+                    <button type="button"
+                            class="role-switch-btn {% if active_role == 'admin' %}active{% endif %}"
+                            id="tab-btn-admin"
+                            onclick="switchRole('admin')"
+                            role="tab"
+                            aria-selected="{% if active_role == 'admin' %}true{% else %}false{% endif %}">
+                        <span class="role-tab-icon">🛡️</span>
+                        <span class="role-tab-label">Admin Portal</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="auth-heading">
+                <div class="auth-icon" id="heading-icon">
+                    {% if active_role == 'admin' %}🛡️{% else %}🎓{% endif %}
+                </div>
+                <h2 id="heading-title">
+                    {% if active_role == 'admin' %}Administrator Portal{% else %}Student Portal{% endif %}
+                </h2>
+                <p id="heading-desc">
+                    {% if active_role == 'admin' %}
+                    Sign in with administrative credentials to manage complaints.
+                    {% else %}
+                    Sign in to report campus issues and track your complaint status.
+                    {% endif %}
+                </p>
+            </div>
+
+            <form method="POST" action="{{ url_for('login') }}" id="loginForm">
+
+                <input type="hidden" name="login_role" id="login_role" value="{{ active_role|default('student') }}">
+
+                <label for="email" id="email-label">
+                    {% if active_role == 'admin' %}Admin Email Address{% else %}Student Email Address{% endif %}
+                </label>
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="{% if active_role == 'admin' %}admin@svsu.ac.in{% else %}you@example.com{% endif %}"
+                    autocomplete="email"
+                    required
+                >
+
+                <div class="password-label-row">
+                    <label for="password" style="margin: 0;">Password</label>
+                    <a href="{{ url_for('forgot_password') }}" class="forgot-link">Forgot Password?</a>
+                </div>
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Enter your password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <button type="submit" class="btn-primary" id="submit-btn">
+                    <span id="submit-btn-text">
+                        {% if active_role == 'admin' %}Sign In as Administrator{% else %}Sign In as Student{% endif %}
+                    </span>
+                    <span>→</span>
+                </button>
+
+            </form>
+
+            <!-- Admin quick credentials card -->
+            <div id="admin-hint-card" class="admin-hint-box" style="{% if active_role != 'admin' %}display: none;{% endif %}">
+                <div class="admin-hint-header">
+                    <span>🛡️</span>
+                    <strong>Default Administrator Account:</strong>
+                </div>
+                <div class="admin-hint-details">
+                    <div>Email: <code>admin@svsu.ac.in</code></div>
+                    <div>Password: <code>admin123</code></div>
+                </div>
+                <button type="button" class="btn-fill-admin" onclick="fillAdminCredentials()">
+                    ⚡ One-Click Fill Admin Login
+                </button>
+            </div>
+
+            <!-- Student signup section -->
+            <div id="student-signup-section" style="{% if active_role == 'admin' %}display: none;{% endif %}">
+                <div class="auth-divider">
+                    <span>NEW TO CAMPUSCARE?</span>
+                </div>
+
+                <a href="{{ url_for('signup') }}" class="btn-secondary">
+                    Create Student Account
+                </a>
+            </div>
+
+            <p class="auth-note">
+                Your university complaint portal, all in one place.
+            </p>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+function switchRole(role) {
+    const studentBtn = document.getElementById("tab-btn-student");
+    const adminBtn = document.getElementById("tab-btn-admin");
+    const loginRoleInput = document.getElementById("login_role");
+    const headingIcon = document.getElementById("heading-icon");
+    const headingTitle = document.getElementById("heading-title");
+    const headingDesc = document.getElementById("heading-desc");
+    const emailLabel = document.getElementById("email-label");
+    const emailInput = document.getElementById("email");
+    const submitBtnText = document.getElementById("submit-btn-text");
+    const adminHint = document.getElementById("admin-hint-card");
+    const studentSignup = document.getElementById("student-signup-section");
+
+    if (role === "admin") {
+        studentBtn.classList.remove("active");
+        adminBtn.classList.add("active");
+        studentBtn.setAttribute("aria-selected", "false");
+        adminBtn.setAttribute("aria-selected", "true");
+
+        if (loginRoleInput) loginRoleInput.value = "admin";
+        if (headingIcon) headingIcon.innerHTML = "🛡️";
+        if (headingTitle) headingTitle.textContent = "Administrator Portal";
+        if (headingDesc) headingDesc.textContent = "Sign in with administrative credentials to manage complaints.";
+        if (emailLabel) emailLabel.textContent = "Admin Email Address";
+        if (emailInput) {
+            emailInput.placeholder = "admin@svsu.ac.in";
+        }
+        if (submitBtnText) submitBtnText.textContent = "Sign In as Administrator";
+        if (adminHint) adminHint.style.display = "block";
+        if (studentSignup) studentSignup.style.display = "none";
+    } else {
+        adminBtn.classList.remove("active");
+        studentBtn.classList.add("active");
+        adminBtn.setAttribute("aria-selected", "false");
+        studentBtn.setAttribute("aria-selected", "true");
+
+        if (loginRoleInput) loginRoleInput.value = "student";
+        if (headingIcon) headingIcon.innerHTML = "🎓";
+        if (headingTitle) headingTitle.textContent = "Student Portal";
+        if (headingDesc) headingDesc.textContent = "Sign in to report campus issues and track your complaint status.";
+        if (emailLabel) emailLabel.textContent = "Student Email Address";
+        if (emailInput) {
+            emailInput.placeholder = "you@example.com";
+        }
+        if (submitBtnText) submitBtnText.textContent = "Sign In as Student";
+        if (adminHint) adminHint.style.display = "none";
+        if (studentSignup) studentSignup.style.display = "block";
+    }
+}
+
+function fillAdminCredentials() {
+    switchRole("admin");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    if (emailInput) emailInput.value = "admin@svsu.ac.in";
+    if (passwordInput) passwordInput.value = "admin123";
+}
+</script>
+
+{% endblock %}

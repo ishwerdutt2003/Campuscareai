@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}CampusCare AI{% endblock %}</title>
+
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#1e3a8a">
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"
+            defer></script>
+</head>
+
+<body>
+
+{% if session.get('user_id') %}
+
+<div class="app-layout">
+
+    <aside class="sidebar">
+
+        <a href="{{ url_for('dashboard') }}" class="brand">
+            <span class="brand-icon">C</span>
+            <span>
+                <strong>CampusCare</strong>
+                <small>AI COMPLAINT PORTAL</small>
+            </span>
+        </a>
+
+        <div class="sidebar-label">MAIN MENU</div>
+
+        <nav class="sidebar-nav">
+
+            {% if session.get('role') in ['admin', 'hod', 'dean'] %}
+
+            <a href="{{ url_for('admin_dashboard') }}"
+               class="nav-link">📊 &nbsp; Dashboard</a>
+
+            <a href="{{ url_for('all_complaints') }}"
+               class="nav-link">📋 &nbsp; All Complaints</a>
+
+            <a href="{{ url_for('admin_broadcasts') }}"
+               class="nav-link">📢 &nbsp; Campus Broadcasts</a>
+
+            <a href="{{ url_for('analytics') }}"
+               class="nav-link">📈 &nbsp; Analytics</a>
+
+            <a href="{{ url_for('naac_report') }}"
+               class="nav-link">🎓 &nbsp; NAAC Report</a>
+
+            <a href="{{ url_for('qr_generator') }}"
+               class="nav-link">📱 &nbsp; Campus QR Codes</a>
+
+            <a href="{{ url_for('admin_documents') }}"
+               class="nav-link">📜 &nbsp; Student Documents</a>
+
+            <a href="{{ url_for('lost_and_found') }}"
+               class="nav-link">🔍 &nbsp; Lost & Found Hub</a>
+
+            <a href="{{ url_for('transparency_wall') }}"
+               class="nav-link">🏛️ &nbsp; Transparency Wall</a>
+
+            <a href="{{ url_for('notifications_page') }}"
+               class="nav-link">🔔 &nbsp; Notifications {% if unread_notifications_count %}<span class="sidebar-badge">{{ unread_notifications_count }}</span>{% endif %}</a>
+
+            {% else %}
+
+            <a href="{{ url_for('student_dashboard') }}"
+               class="nav-link">📊 &nbsp; Dashboard</a>
+
+            <a href="{{ url_for('submit_complaint') }}"
+               class="nav-link">➕ &nbsp; Submit Complaint</a>
+
+            <a href="{{ url_for('my_complaints') }}"
+               class="nav-link">📋 &nbsp; My Complaints</a>
+
+            <a href="{{ url_for('my_document_requests') }}"
+               class="nav-link">📜 &nbsp; Online Documents / Bonafide</a>
+
+            <a href="{{ url_for('lost_and_found') }}"
+               class="nav-link">🔍 &nbsp; Lost & Found Hub</a>
+
+            <a href="{{ url_for('transparency_wall') }}"
+               class="nav-link">🏛️ &nbsp; Transparency Wall</a>
+
+            <a href="{{ url_for('analytics') }}"
+               class="nav-link">📈 &nbsp; Analytics</a>
+
+            <a href="{{ url_for('notifications_page') }}"
+               class="nav-link">🔔 &nbsp; Notifications {% if unread_notifications_count %}<span class="sidebar-badge">{{ unread_notifications_count }}</span>{% endif %}</a>
+
+            {% endif %}
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="profile-mini">
+                <div class="avatar">
+                    {{ session.get('name', 'U')[0]|upper }}
+                </div>
+
+                <div class="profile-info">
+                    <strong>{{ session.get('name', 'User') }}</strong>
+                    <small>{{ session.get('role', 'student')|title }}</small>
+                </div>
+            </div>
+
+            <a href="{{ url_for('logout') }}" class="logout-link">
+                ↪ &nbsp; Logout
+            </a>
+        </div>
+
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <span class="topbar-subtitle">
+                    SHRI VISHWAKARMA SKILL UNIVERSITY
+                </span>
+                <h2>{% block page_heading %}Dashboard{% endblock %}</h2>
+            </div>
+
+            <div class="topbar-actions">
+                <!-- PWA Install Button (Feature 4) -->
+                <button type="button" id="pwaInstallBtn" onclick="installPWA()" title="Install CampusCare App on your phone/PC" style="display: none; align-items: center; gap: 5px; background: #2563eb; color: #ffffff; border: none; border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(37,99,235,0.25);">
+                    <span>📥</span>
+                    <span>Install App</span>
+                </button>
+
+                <!-- Live SMS & WhatsApp Logs Button (Idea B) -->
+                <button type="button" class="theme-switch-btn" onclick="openSmsLogsModal()" title="View Real-Time SMS & WhatsApp Dispatch Gateway Logs" style="display: inline-flex; align-items: center; gap: 5px; background: #ffffff; border: 1px solid #bfdbfe; border-radius: 20px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; color: #1d4ed8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                    <span>📲</span>
+                    <span>Carrier Logs</span>
+                </button>
+
+                <!-- Dark Mode / Light Mode Toggle (Feature 8) -->
+                <button type="button" class="theme-switch-btn" id="themeToggleBtn" onclick="toggleDarkMode()" title="Toggle Dark / Light Mode" style="display: inline-flex; align-items: center; gap: 6px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer; color: #334155; box-shadow: 0 1px 3px rgba(0,0,0,0.05); transition: all 0.2s ease;">
+                    <span id="themeToggleIcon">🌙</span>
+                    <span id="themeToggleText">Dark Mode</span>
+                </button>
+
+                <!-- Notifications Bell Popover -->
+                <div class="notif-dropdown-wrapper">
+                    <button type="button" class="notif-bell-btn" id="notifBellBtn" onclick="toggleNotifDropdown()" title="Notifications (SMS, Email, Portal)">
+                        🔔
+                        {% if unread_notifications_count %}
+                        <span class="notif-badge-count">{{ unread_notifications_count }}</span>
+                        {% endif %}
+                    </button>
+
+                    <div class="notif-popover" id="notifPopover" style="display: none;">
+                        <div class="notif-popover-header">
+                            <strong>Live Alerts & Notifications</strong>
+                            <a href="{{ url_for('notifications_page') }}" class="notif-view-all">View All</a>
+                        </div>
+                        <div class="notif-popover-body">
+                            {% if not recent_notifications %}
+                            <p class="notif-empty">No recent alerts</p>
+                            {% else %}
+                                {% for n in recent_notifications %}
+                                <div class="notif-popover-item {% if not n['is_read'] %}unread{% endif %}">
+                                    <div class="notif-popover-title">
+                                        <span>{% if n['type'] == 'success' %}✅{% elif n['type'] == 'update' %}🔄{% elif n['type'] == 'security' %}🔐{% else %}ℹ️{% endif %}</span>
+                                        <strong>{{ n['title'] }}</strong>
+                                    </div>
+                                    <p class="notif-popover-msg">{{ n['message'][:75] }}{% if n['message']|length > 75 %}...{% endif %}</p>
+                                    <small class="notif-popover-time">{{ n['created_at'] }} · 📲 SMS & 📧 Email</small>
+                                </div>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="topbar-user">
+                    <span class="status-dot"></span>
+                    <span>Portal Online</span>
+                </div>
+            </div>
+        </header>
+
+        <section class="page-content">
+
+            {% if active_broadcasts %}
+            <div class="campus-broadcast-banner-group" style="margin-bottom: 22px;">
+                {% for b in active_broadcasts %}
+                <div class="campus-broadcast-card" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 14px 18px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.06); border-left: 5px solid {% if b['severity'] == 'urgent' %}#dc2626{% elif b['severity'] == 'warning' %}#f59e0b{% else %}#2563eb{% endif %}; background: {% if b['severity'] == 'urgent' %}#fef2f2{% elif b['severity'] == 'warning' %}#fffbeb{% else %}#eff6ff{% endif %};">
+                    <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <span style="font-size: 24px; line-height: 1;">{% if b['severity'] == 'urgent' %}🚨{% elif b['severity'] == 'warning' %}⚠️{% else %}📢{% endif %}</span>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <strong style="font-size: 14px; font-weight: 800; color: {% if b['severity'] == 'urgent' %}#991b1b{% elif b['severity'] == 'warning' %}#92400e{% else %}#1e40af{% endif %};">{{ b['title'] }}</strong>
+                                <span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 12px; background: rgba(0,0,0,0.07); text-transform: uppercase;">{{ b['category'] }}</span>
+                                <span style="font-size: 11px; color: #64748b;">• {{ b['posted_by'] }} ({{ b['created_at'][:16] }})</span>
+                            </div>
+                            <p style="margin: 5px 0 0 0; font-size: 13px; color: #334155; line-height: 1.5;">{{ b['message'] }}</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="this.closest('.campus-broadcast-card').remove()" title="Dismiss banner" style="background: transparent; border: none; font-size: 20px; line-height: 1; cursor: pointer; color: #94a3b8; padding: 0 4px;">&times;</button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            {{ message }}
+                            <button type="button"
+                                    class="alert-close"
+                                    onclick="this.parentElement.remove()">
+                                ×
+                            </button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+
+        </section>
+
+        <footer class="footer">
+            CampusCare AI &copy; 2026 · University Complaint Management System
+        </footer>
+
+    </main>
+
+</div>
+
+<script>
+function toggleNotifDropdown() {
+    const pop = document.getElementById("notifPopover");
+    if (pop) {
+        pop.style.display = pop.style.display === "none" ? "block" : "none";
+    }
+}
+document.addEventListener("click", function(e) {
+    const wrapper = document.querySelector(".notif-dropdown-wrapper");
+    const pop = document.getElementById("notifPopover");
+    if (wrapper && pop && !wrapper.contains(e.target)) {
+        pop.style.display = "none";
+    }
+});
+</script>
+
+
+<!-- CAMPUSCARE AI COPILOT (STRICTLY LOGGED-IN USERS ONLY) -->
+<div id="copilotFloatingBtn" onclick="toggleCopilot()" style="position: fixed; bottom: 25px; right: 25px; z-index: 9999; background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: #fff; padding: 12px 18px; border-radius: 50px; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 10px 25px rgba(29,78,216,0.35); display: flex; align-items: center; gap: 8px; transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+    <span style="font-size: 18px;">🤖</span>
+    <span>CampusCare AI Copilot</span>
+</div>
+
+<div id="copilotModal" style="display: none; position: fixed; bottom: 85px; right: 25px; width: 395px; max-width: calc(100vw - 30px); height: 530px; max-height: calc(100vh - 110px); background: #ffffff; border-radius: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.22); border: 1px solid #e2e8f0; z-index: 10000; flex-direction: column; overflow: hidden;">
+    <!-- Copilot Header -->
+    <div style="background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 18px;">🤖</div>
+            <div>
+                <strong style="display: block; font-size: 14px; font-weight: 700;">CampusCare AI Copilot</strong>
+                <span style="font-size: 11px; opacity: 0.9;">Voice-Enabled AI Assistant</span>
+            </div>
+        </div>
+        <button onclick="toggleCopilot()" style="background: transparent; border: none; color: #fff; font-size: 22px; cursor: pointer; padding: 0 4px; line-height: 1;">&times;</button>
+    </div>
+
+    <!-- Quick Action Chips -->
+    <div style="padding: 10px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; gap: 6px; overflow-x: auto; white-space: nowrap;">
+        <button type="button" class="copilot-chip" onclick="toggleCopilotMic()" style="background: #eff6ff; border: 1px solid #93c5fd; border-radius: 20px; font-size: 11px; padding: 4px 10px; cursor: pointer; color: #1d4ed8; font-weight: 700;">🎙️ Bol Kar Shikayat</button>
+        <button type="button" class="copilot-chip" onclick="askCopilot('Check status of my recent complaint')" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 20px; font-size: 11px; padding: 4px 10px; cursor: pointer; color: #334155; font-weight: 600;">🔍 Track Status</button>
+        <button type="button" class="copilot-chip" onclick="askCopilot('How to report Ragging confidentially?')" style="background: #ffffff; border: 1px solid #fecaca; border-radius: 20px; font-size: 11px; padding: 4px 10px; cursor: pointer; color: #991b1b; font-weight: 600;">🛡️ Anti-Ragging</button>
+        <button type="button" class="copilot-chip" onclick="askCopilot('Hostel Wi-Fi issue help')" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 20px; font-size: 11px; padding: 4px 10px; cursor: pointer; color: #334155; font-weight: 600;">📶 Campus Wi-Fi</button>
+    </div>
+
+    <!-- Chat Messages Box -->
+    <div id="copilotMessages" style="flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; background: #fdfdfe;">
+        <div style="align-self: flex-start; max-width: 90%; background: #f1f5f9; color: #1e293b; padding: 10px 14px; border-radius: 12px 12px 12px 2px; line-height: 1.5; border: 1px solid #e2e8f0;">
+            Namaste <strong>{{ session.get('name', 'Student') }}</strong>! 👋 Main CampusCare AI Copilot hoon.<br>
+            Aap <strong>mic button 🎙️</strong> daba kar bol sakte hain ya type kar sakte hain.<br>
+            <span style="display:inline-block; margin-top:4px; font-size:11px; color:#475569;">💡 <em>Udaaharan: "Hostel Room 204 me fan kharab hai" ya "Complaint ID CMP-... ka status kya hai"</em></span>
+        </div>
+    </div>
+
+    <!-- Voice Recording Status Indicator -->
+    <div id="copilotVoiceStatus" style="display: none; padding: 8px 14px; background: #fee2e2; border-top: 1px solid #fca5a5; font-size: 11.5px; color: #991b1b; font-weight: 600; align-items: center; gap: 8px;">
+        <span style="display: inline-block; width: 10px; height: 10px; background: #ef4444; border-radius: 50%;"></span>
+        <span>Sun raha hoon... Kripya apni shikayat bolein (Listening in Hindi/English)...</span>
+    </div>
+
+    <!-- Chat Input Box with Mic 🎙️ -->
+    <div style="padding: 10px 14px; border-top: 1px solid #e2e8f0; background: #ffffff; display: flex; gap: 8px; align-items: center;">
+        <input type="text" id="copilotInput" placeholder="Bol kar ya type karke complaint batayein..." style="flex: 1; border: 1px solid #cbd5e1; border-radius: 20px; padding: 8px 14px; font-size: 12.5px; outline: none;" onkeydown="if(event.key === 'Enter') sendCopilotMsg()">
+        <button type="button" id="copilotMicBtn" onclick="toggleCopilotMic()" title="Voice Input (Speak in Hindi/English)" style="background: #f1f5f9; color: #2563eb; border: 1px solid #cbd5e1; border-radius: 50%; width: 36px; height: 36px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 17px; transition: all 0.2s; flex-shrink: 0;">🎙️</button>
+        <button type="button" onclick="sendCopilotMsg()" title="Send Message" style="background: #2563eb; color: #fff; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0;">➤</button>
+    </div>
+</div>
+
+<script>
+let copilotSpeechRec = null;
+let copilotIsRecording = false;
+
+function toggleCopilot() {
+    const modal = document.getElementById("copilotModal");
+    if (modal) {
+        modal.style.display = (modal.style.display === "none" || !modal.style.display) ? "flex" : "none";
+        if (modal.style.display === "flex") {
+            document.getElementById("copilotInput").focus();
+        }
+    }
+}
+
+function askCopilot(text) {
+    document.getElementById("copilotInput").value = text;
+    sendCopilotMsg();
+}
+
+function toggleCopilotMic() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        alert("Speech Recognition aapke browser me direct support nahi karta. Kripya Google Chrome ya Microsoft Edge browser use karein.");
+        return;
+    }
+
+    if (copilotIsRecording && copilotSpeechRec) {
+        copilotSpeechRec.stop();
+        stopMicUI();
+        return;
+    }
+
+    try {
+        copilotSpeechRec = new SpeechRecognition();
+        copilotSpeechRec.continuous = false;
+        copilotSpeechRec.interimResults = true;
+        copilotSpeechRec.lang = 'hi-IN'; // Natively understands Hindi & Indian English
+
+        copilotSpeechRec.onstart = function() {
+            copilotIsRecording = true;
+            const micBtn = document.getElementById("copilotMicBtn");
+            const statusDiv = document.getElementById("copilotVoiceStatus");
+            if (micBtn) {
+                micBtn.style.background = "#ef4444";
+                micBtn.style.color = "#ffffff";
+                micBtn.innerHTML = "🔴";
+            }
+            if (statusDiv) {
+                statusDiv.style.display = "flex";
+            }
+        };
+
+        copilotSpeechRec.onresult = function(event) {
+            let transcript = "";
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                transcript += event.results[i][0].transcript;
+            }
+            const input = document.getElementById("copilotInput");
+            if (input && transcript) {
+                input.value = transcript;
+            }
+        };
+
+        copilotSpeechRec.onerror = function(event) {
+            console.error("Speech error:", event.error);
+            stopMicUI();
+        };
+
+        copilotSpeechRec.onend = function() {
+            stopMicUI();
+            const input = document.getElementById("copilotInput");
+            if (input && input.value.trim().length > 3) {
+                input.focus();
+            }
+        };
+
+        copilotSpeechRec.start();
+    } catch(err) {
+        console.error("Error starting speech recognition:", err);
+        stopMicUI();
+    }
+}
+
+function stopMicUI() {
+    copilotIsRecording = false;
+    const micBtn = document.getElementById("copilotMicBtn");
+    const statusDiv = document.getElementById("copilotVoiceStatus");
+    if (micBtn) {
+        micBtn.style.background = "#f1f5f9";
+        micBtn.style.color = "#2563eb";
+        micBtn.innerHTML = "🎙️";
+    }
+    if (statusDiv) {
+        statusDiv.style.display = "none";
+    }
+}
+
+function sendCopilotMsg() {
+    const input = document.getElementById("copilotInput");
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    if (copilotIsRecording && copilotSpeechRec) {
+        copilotSpeechRec.stop();
+        stopMicUI();
+    }
+
+    const box = document.getElementById("copilotMessages");
+    
+    // User message bubble
+    const userDiv = document.createElement("div");
+    userDiv.style.alignSelf = "flex-end";
+    userDiv.style.maxWidth = "85%";
+    userDiv.style.background = "#2563eb";
+    userDiv.style.color = "#ffffff";
+    userDiv.style.padding = "8px 12px";
+    userDiv.style.borderRadius = "12px 12px 2px 12px";
+    userDiv.style.lineHeight = "1.4";
+    userDiv.innerText = msg;
+    box.appendChild(userDiv);
+    input.value = "";
+    box.scrollTop = box.scrollHeight;
+
+    // Loading indicator bubble
+    const loadDiv = document.createElement("div");
+    loadDiv.style.alignSelf = "flex-start";
+    loadDiv.style.background = "#f1f5f9";
+    loadDiv.style.padding = "6px 12px";
+    loadDiv.style.borderRadius = "12px";
+    loadDiv.style.fontSize = "11px";
+    loadDiv.style.color = "#64748b";
+    loadDiv.innerText = "🤖 Copilot AI processing request...";
+    box.appendChild(loadDiv);
+    box.scrollTop = box.scrollHeight;
+
+    fetch("/api/copilot/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg })
+    })
+    .then(r => r.json())
+    .then(data => {
+        loadDiv.remove();
+        const botDiv = document.createElement("div");
+        botDiv.style.alignSelf = "flex-start";
+        botDiv.style.maxWidth = "88%";
+        botDiv.style.background = "#f8fafc";
+        botDiv.style.color = "#0f172a";
+        botDiv.style.padding = "10px 14px";
+        botDiv.style.borderRadius = "12px 12px 12px 2px";
+        botDiv.style.lineHeight = "1.5";
+        botDiv.style.border = "1px solid #e2e8f0";
+        botDiv.innerHTML = (data.reply || "Aapki request receive ho gayi hai.").replace(/\n/g, "<br>");
+        box.appendChild(botDiv);
+        box.scrollTop = box.scrollHeight;
+    })
+    .catch(err => {
+        loadDiv.remove();
+        const errDiv = document.createElement("div");
+        errDiv.style.alignSelf = "flex-start";
+        errDiv.style.background = "#fef2f2";
+        errDiv.style.color = "#991b1b";
+        errDiv.style.padding = "8px 12px";
+        errDiv.style.borderRadius = "12px";
+        errDiv.innerText = "Error connecting to AI Copilot. Please try again.";
+        box.appendChild(errDiv);
+    });
+}
+</script>
+
+{% else %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <div class="auth-messages">
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endwith %}
+
+{% block auth_content %}{% endblock %}
+
+{% endif %}
+
+
+
+<script>
+function initTheme() {
+    const saved = localStorage.getItem("campuscare_theme") || "light";
+    document.documentElement.setAttribute("data-theme", saved);
+    if (saved === "dark") document.body.classList.add("dark-mode");
+    updateThemeBtn(saved);
+}
+function toggleDarkMode() {
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    if (next === "dark") {
+        document.body.classList.add("dark-mode");
+    } else {
+        document.body.classList.remove("dark-mode");
+    }
+    localStorage.setItem("campuscare_theme", next);
+    updateThemeBtn(next);
+}
+function updateThemeBtn(theme) {
+    const icon = document.getElementById("themeToggleIcon");
+    const txt = document.getElementById("themeToggleText");
+    const btn = document.getElementById("themeToggleBtn");
+    if (icon && txt && btn) {
+        if (theme === "dark") {
+            icon.innerText = "☀️";
+            txt.innerText = "Light Mode";
+            btn.style.background = "#1e293b";
+            btn.style.color = "#f1f5f9";
+            btn.style.borderColor = "#475569";
+        } else {
+            icon.innerText = "🌙";
+            txt.innerText = "Dark Mode";
+            btn.style.background = "#ffffff";
+            btn.style.color = "#334155";
+            btn.style.borderColor = "#cbd5e1";
+        }
+    }
+}
+document.addEventListener("DOMContentLoaded", initTheme);
+</script>
+
+
+<!-- =========================================================================
+     IDEA B: LIVE CARRIER SMS & WHATSAPP DISPATCH LOGS MODAL 📲
+     ========================================================================= -->
+<div id="smsLogsModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 100000; align-items: center; justify-content: center; padding: 20px;">
+    <div style="background: #ffffff; border-radius: 14px; max-width: 680px; width: 100%; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 50px rgba(0,0,0,0.25);">
+        <div style="background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 22px;">📲</span>
+                <div>
+                    <strong style="font-size: 15px; display: block;">Multi-Channel Notification Dispatch Simulator</strong>
+                    <span style="font-size: 11px; opacity: 0.9;">Twilio SMS Gateway &bull; WhatsApp Business Cloud API &bull; Amazon SES</span>
+                </div>
+            </div>
+            <button onclick="closeSmsLogsModal()" style="background: transparent; border: none; color: #ffffff; font-size: 24px; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+
+        <div style="padding: 12px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 12px; color: #475569; display: flex; justify-content: space-between;">
+            <span>Live Telephony Transmissions</span>
+            <span style="color: #059669; font-weight: 700;">🟢 Carrier APIs Active (100% Up)</span>
+        </div>
+
+        <div id="smsLogsContent" style="padding: 16px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; font-size: 12px;">
+            <p style="text-align: center; color: #64748b;">Loading carrier transmission records...</p>
+        </div>
+
+        <div style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; text-align: right;">
+            <button type="button" onclick="closeSmsLogsModal()" class="btn-primary" style="width: auto; padding: 6px 16px; font-size: 12px;">Close Log</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    const btn = document.getElementById('pwaInstallBtn');
+    if (btn) btn.style.display = 'inline-flex';
+});
+
+function installPWA() {
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choice) => {
+            if (choice.outcome === 'accepted') {
+                const btn = document.getElementById('pwaInstallBtn');
+                if (btn) btn.style.display = 'none';
+            }
+            deferredPrompt = null;
+        });
+    } else {
+        alert("CampusCare is already installed or your browser supports installing from the address bar (Install Icon)!");
+    }
+}
+
+function openSmsLogsModal() {
+    const modal = document.getElementById("smsLogsModal");
+    modal.style.display = "flex";
+    fetch("/api/notification-dispatch-logs")
+        .then(r => r.json())
+        .then(data => {
+            const cont = document.getElementById("smsLogsContent");
+            if (!data.logs || data.logs.length === 0) {
+                cont.innerHTML = "<p>No dispatched carrier logs yet.</p>";
+                return;
+            }
+            let html = "";
+            data.logs.forEach(function(l) {
+                html += `
+                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <div>
+                            <strong style="color: #0f172a; font-size: 13px;">${l.title}</strong>
+                            <span style="font-size: 11px; color: #64748b; margin-left: 6px;">To: ${l.student_name} (${l.phone})</span>
+                        </div>
+                        <span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 4px;">
+                            ${l.status} &bull; ${l.latency}
+                        </span>
+                    </div>
+                    <div style="background: #f8fafc; border-left: 3px solid #2563eb; padding: 8px 10px; font-family: monospace; font-size: 11px; color: #334155; line-height: 1.4; border-radius: 0 4px 4px 0;">
+                        ${l.message}
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: #94a3b8; margin-top: 6px;">
+                        <span>Gateways: ${l.sms_gateway} &bull; ${l.wa_gateway}</span>
+                        <span>${l.created_at}</span>
+                    </div>
+                </div>
+                `;
+            });
+            cont.innerHTML = html;
+        })
+        .catch(err => {
+            document.getElementById("smsLogsContent").innerHTML = "<p style='color:#ef4444;'>Failed to load carrier logs.</p>";
+        });
+}
+
+function closeSmsLogsModal() {
+    document.getElementById("smsLogsModal").style.display = "none";
+}
+</script>
+
+</body>
+</html>

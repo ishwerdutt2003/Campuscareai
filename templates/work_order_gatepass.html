@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Maintenance Work Order & Security Gate Pass | SVSU</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 30px 15px;
+            color: #0f172a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .pass-card {
+            width: 100%;
+            max-width: 580px;
+            background: #ffffff;
+            border-radius: 12px;
+            border: 2px solid #1e3a8a;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .pass-header {
+            background: linear-gradient(135deg, #1e3a8a, #2563eb);
+            color: #ffffff;
+            padding: 20px;
+            text-align: center;
+        }
+        .pass-header h2 { margin: 0; font-size: 18px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .pass-header p { margin: 4px 0 0; font-size: 11.5px; opacity: 0.9; }
+        .pass-body { padding: 24px; }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 13px;
+        }
+        .info-label { color: #64748b; font-weight: 600; }
+        .info-value { color: #0f172a; font-weight: 700; text-align: right; }
+        .badge-authorized {
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #86efac;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+        .qr-section {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 14px;
+            margin: 18px 0;
+        }
+        .btn-print {
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            width: 100%;
+        }
+        @media print {
+            body { background: #fff; padding: 0; }
+            .no-print { display: none; }
+            .pass-card { border: 1px solid #000; box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div style="width: 100%; max-width: 580px; margin-bottom: 15px; display: flex; justify-content: space-between;" class="no-print">
+    <a href="{{ url_for('all_complaints') }}" style="color: #64748b; text-decoration: none; font-size: 13px; font-weight: 600;">
+        ← Back to Manage Complaints
+    </a>
+    <button onclick="window.print()" class="btn-print" style="width: auto; padding: 6px 14px;">
+        🖨️ Print Security Pass
+    </button>
+</div>
+
+<div class="pass-card">
+    <div class="pass-header">
+        <span class="badge-authorized">OFFICIAL SECURITY WORK PASS</span>
+        <h2>Shri Vishwakarma Skill University</h2>
+        <p>Campus Security & Maintenance Division · Gate Pass Ref: GP-{{ complaint['id'] }}-{{ complaint['created_at'][8:10] }}{{ complaint['created_at'][5:7] }}</p>
+    </div>
+
+    <div class="pass-body">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <div>
+                <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase;">Clearance Destination</span>
+                <h3 style="margin: 2px 0; color: #1e3a8a; font-size: 18px;">📍 {{ complaint['location'] or 'Campus Block' }}</h3>
+            </div>
+            <span style="background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px;">
+                ⏱️ Valid for 4 Hours
+            </span>
+        </div>
+
+        <div class="info-row">
+            <span class="info-label">Assigned Duty Technician:</span>
+            <span class="info-value">👨‍🔧 {{ complaint['assigned_to'] or 'Duty Staff' }}</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">Staff Trade & Specialization:</span>
+            <span class="info-value">{{ complaint['tech_trade'] or 'Maintenance & Repair' }}</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">Technician Verified Mobile:</span>
+            <span class="info-value">📞 {{ complaint['tech_phone'] or '+91 98765 43210' }}</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">Complaint Reference ID:</span>
+            <span class="info-value" style="font-family: monospace;">{{ complaint['complaint_id'] or 'CMP-' ~ complaint['id'] }}</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">Nature of Work / Issue:</span>
+            <span class="info-value" style="max-width: 300px;">{{ complaint['title'] }}</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">Reported by Student:</span>
+            <span class="info-value">{{ 'Protected Confidential' if complaint['is_anonymous'] or complaint['category'] in ['Anti-Ragging', 'Anti-Ragging / Harassment', 'Harassment'] else complaint['student_name'] }}</span>
+        </div>
+
+        <div class="qr-section">
+            <div style="font-size: 11px; color: #475569; line-height: 1.5;">
+                <strong>Security Guard Instructions:</strong><br>
+                1. Verify technician photo ID card.<br>
+                2. Scan barcode to confirm authorized entry into Hostel/Labs.<br>
+                3. Entry permitted only during daytime hours (8 AM - 6 PM).
+            </div>
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=SVSU_GATEPASS_CMP_{{ complaint['id'] }}" alt="Security Barcode" style="width: 75px; height: 75px; border-radius: 4px;">
+        </div>
+
+        <div style="display: flex; justify-content: space-between; font-size: 10px; color: #64748b; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+            <span>Authorized by: Central Admin / Proctor Office</span>
+            <span>Emergency Security Helpline: Ext. 100 / 01275-244222</span>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

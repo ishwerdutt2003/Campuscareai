@@ -1,0 +1,981 @@
+{% extends "base.html" %}
+
+{% block title %}Complaint Management & Resolution Hub | CampusCare AI{% endblock %}
+{% block page_heading %}Manage Student Complaints{% endblock %}
+
+{% block content %}
+
+<!-- EXECUTIVE PAGE HEADER -->
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 22px;">
+    <div>
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <h1 class="page-title" style="margin: 0; font-size: 26px; font-weight: 800; color: #0f172a;">Complaint Management</h1>
+            <span style="font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 20px; 
+                {% if session.get('role') == 'hod' %}
+                background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+                {% elif session.get('role') == 'dean' %}
+                background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;
+                {% else %}
+                background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;
+                {% endif %}">
+                {% if session.get('role') == 'hod' %}
+                👨‍🏫 HOD Department Oversight
+                {% elif session.get('role') == 'dean' %}
+                🏛️ Dean Student Welfare & Safety Directorate
+                {% else %}
+                🛡️ Central University Administration Desk
+                {% endif %}
+            </span>
+        </div>
+        <p class="page-description" style="color: #64748b; margin: 0; font-size: 13.5px;">
+            Review student complaints, update their status, assign duty technicians, and provide instant multi-channel responses.
+        </p>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <button type="button" onclick="window.print()" class="btn-outline" style="min-height: 38px; padding: 6px 14px; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; background: #ffffff; border: 1px solid #cbd5e1; color: #334155;">
+            🖨️ Print Summary
+        </button>
+        <a href="{{ url_for('admin_export') }}" class="btn-primary" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-height: 38px; padding: 6px 16px; font-size: 12.5px;">
+            📥 Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- =========================================================================
+     TOP INTERACTIVE SUMMARY METRIC CARDS (CLICK TO FILTER DIRECTLY)
+     ========================================================================= -->
+<div class="stats-grid" id="kpiCardsContainer" style="margin-bottom: 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px;">
+
+    <!-- 1. Total Complaints Card -->
+    <div class="stat-card stat-card-clickable theme-all active-filter" data-filter="all" tabindex="0" role="button" aria-label="Show All Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <p style="margin: 0; font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">Total Complaints</p>
+                <h2 style="margin: 6px 0 2px; font-size: 28px; font-weight: 800; color: #1e3a8a;">{{ kpi_counts.total }}</h2>
+            </div>
+            <div class="stat-icon" style="background: #eff6ff; color: #1d4ed8; font-size: 24px; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;">📋</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+            <span style="font-size: 11px; color: #64748b;">All registered tickets</span>
+            <span class="click-hint" style="color: #2563eb;">View all &rarr;</span>
+        </div>
+        <span class="active-filter-indicator" style="background: #dbeafe; color: #1e40af;">● Active View</span>
+    </div>
+
+    <!-- 2. Pending Review Card -->
+    <div class="stat-card stat-card-clickable theme-pending" data-filter="Pending" tabindex="0" role="button" aria-label="Filter Pending Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <p style="margin: 0; font-size: 12px; font-weight: 700; color: #92400e; text-transform: uppercase; letter-spacing: 0.5px;">Pending Action</p>
+                <h2 style="margin: 6px 0 2px; font-size: 28px; font-weight: 800; color: #b45309;">{{ kpi_counts.pending }}</h2>
+            </div>
+            <div class="stat-icon" style="background: #fffbeb; color: #d97706; font-size: 24px; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;">⏳</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+            <span style="font-size: 11px; color: #92400e; font-weight: 600;">Awaiting official reply</span>
+            <span class="click-hint" style="color: #b45309;">Filter &rarr;</span>
+        </div>
+        <span class="active-filter-indicator" style="background: #fef3c7; color: #92400e; display: none;">● Active Filter</span>
+    </div>
+
+    <!-- 3. In Progress Card -->
+    <div class="stat-card stat-card-clickable theme-progress" data-filter="In Progress" tabindex="0" role="button" aria-label="Filter In Progress Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <p style="margin: 0; font-size: 12px; font-weight: 700; color: #0369a1; text-transform: uppercase; letter-spacing: 0.5px;">In Progress</p>
+                <h2 style="margin: 6px 0 2px; font-size: 28px; font-weight: 800; color: #0284c7;">{{ kpi_counts.in_progress }}</h2>
+            </div>
+            <div class="stat-icon" style="background: #f0f9ff; color: #0284c7; font-size: 24px; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;">🔄</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+            <span style="font-size: 11px; color: #0369a1; font-weight: 600;">Work active / assigned</span>
+            <span class="click-hint" style="color: #0284c7;">Filter &rarr;</span>
+        </div>
+        <span class="active-filter-indicator" style="background: #e0f2fe; color: #0369a1; display: none;">● Active Filter</span>
+    </div>
+
+    <!-- 4. Resolved & Closed Card -->
+    <div class="stat-card stat-card-clickable theme-resolved" data-filter="Resolved" tabindex="0" role="button" aria-label="Filter Resolved Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <p style="margin: 0; font-size: 12px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">Resolved / Closed</p>
+                <h2 style="margin: 6px 0 2px; font-size: 28px; font-weight: 800; color: #059669;">{{ kpi_counts.resolved }}</h2>
+            </div>
+            <div class="stat-icon" style="background: #ecfdf5; color: #059669; font-size: 24px; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;">✅</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+            <span style="font-size: 11px; color: #166534; font-weight: 600;">Successfully settled</span>
+            <span class="click-hint" style="color: #059669;">Filter &rarr;</span>
+        </div>
+        <span class="active-filter-indicator" style="background: #d1fae5; color: #065f46; display: none;">● Active Filter</span>
+    </div>
+
+    <!-- 5. Escalated SLA Breach Card -->
+    <div class="stat-card stat-card-clickable theme-escalated" data-filter="Escalated" tabindex="0" role="button" aria-label="Filter Escalated Complaints">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <p style="margin: 0; font-size: 12px; font-weight: 700; color: #991b1b; text-transform: uppercase; letter-spacing: 0.5px;">SLA Escalated</p>
+                <h2 style="margin: 6px 0 2px; font-size: 28px; font-weight: 800; color: #dc2626;">{{ kpi_counts.escalated }}</h2>
+            </div>
+            <div class="stat-icon" style="background: #fef2f2; color: #dc2626; font-size: 24px; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;">🚨</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+            <span style="font-size: 11px; color: #b91c1c; font-weight: 700;">HOD & Dean alerts</span>
+            <span class="click-hint" style="color: #dc2626;">Filter &rarr;</span>
+        </div>
+        <span class="active-filter-indicator" style="background: #fee2e2; color: #991b1b; display: none;">● Active Filter</span>
+    </div>
+
+</div>
+
+
+<!-- =========================================================================
+     MAIN COMPLAINT CONTROL PANEL (SEARCH, QUICK TABS & FILTERS)
+     ========================================================================= -->
+<div class="panel" style="padding: 20px 24px;">
+
+    <!-- Panel Header with live count -->
+    <div class="panel-header" style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a;">All University Complaints</h3>
+            <p style="margin: 2px 0 0; color: #64748b; font-size: 13px;">Review and manage complaints submitted by students.</p>
+        </div>
+
+        <!-- Live View & Results Counter -->
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div id="filterResultNotice" style="font-size: 12.5px; font-weight: 700; color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe; padding: 5px 12px; border-radius: 20px;">
+                Showing <span id="visibleCount">{{ complaints|length }}</span> of {{ complaints|length }} complaints
+            </div>
+            <button type="button" id="resetFiltersBtn" onclick="resetAllFilters()" style="display: none; font-size: 11.5px; font-weight: 700; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; padding: 4px 10px; border-radius: 20px; cursor: pointer;">
+                ✕ Clear Filters
+            </button>
+            <div style="display: inline-flex; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #f8fafc;">
+                <button type="button" id="viewCardsBtn" onclick="switchView('cards')" style="padding: 5px 11px; font-size: 12px; font-weight: 700; border: none; background: #1e3a8a; color: #ffffff; cursor: pointer;">
+                    🗂️ Cards View
+                </button>
+                <button type="button" id="viewTableBtn" onclick="switchView('table')" style="padding: 5px 11px; font-size: 12px; font-weight: 600; border: none; background: transparent; color: #475569; cursor: pointer;">
+                    📋 Table View
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Status Tabs Bar -->
+    <div class="filter-pills-bar" id="statusFilterPills">
+        <button type="button" class="filter-pill active" data-status-pill="all">
+            <span>All Complaints</span>
+            <span class="pill-count">{{ kpi_counts.total }}</span>
+        </button>
+        <button type="button" class="filter-pill" data-status-pill="Pending">
+            <span>⏳ Pending</span>
+            <span class="pill-count" style="background: #fef3c7; color: #92400e;">{{ kpi_counts.pending }}</span>
+        </button>
+        <button type="button" class="filter-pill" data-status-pill="In Progress">
+            <span>🔄 In Progress</span>
+            <span class="pill-count" style="background: #e0f2fe; color: #0369a1;">{{ kpi_counts.in_progress }}</span>
+        </button>
+        <button type="button" class="filter-pill" data-status-pill="Resolved">
+            <span>✅ Resolved & Closed</span>
+            <span class="pill-count" style="background: #d1fae5; color: #065f46;">{{ kpi_counts.resolved }}</span>
+        </button>
+        <button type="button" class="filter-pill" data-status-pill="Escalated">
+            <span>🚨 SLA Escalated</span>
+            <span class="pill-count" style="background: #fee2e2; color: #991b1b;">{{ kpi_counts.escalated }}</span>
+        </button>
+    </div>
+
+    <!-- Search and Multi-Filter Controls Bar -->
+    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 20px;" class="filter-controls-row">
+        <!-- Text Search -->
+        <div style="position: relative;">
+            <input
+                type="search"
+                id="complaintSearch"
+                class="form-control"
+                placeholder="🔍 Search title, student, roll no, location, ID..."
+                aria-label="Search complaints"
+                style="padding-left: 12px; height: 40px; font-size: 13px;"
+            >
+        </div>
+
+        <!-- Status Filter Select (Synced with Cards & Pills) -->
+        <div>
+            <select id="statusFilter" class="form-control" aria-label="Filter by status" style="height: 40px; font-size: 13px;">
+                <option value="">All Statuses ({{ kpi_counts.total }})</option>
+                <option value="Pending" {% if selected_status == 'Pending' %}selected{% endif %}>⏳ Pending ({{ kpi_counts.pending }})</option>
+                <option value="In Progress" {% if selected_status == 'In Progress' %}selected{% endif %}>🔄 In Progress ({{ kpi_counts.in_progress }})</option>
+                <option value="Resolved" {% if selected_status == 'Resolved' %}selected{% endif %}>✅ Resolved</option>
+                <option value="Closed" {% if selected_status == 'Closed' %}selected{% endif %}>📁 Closed</option>
+                <option value="Rejected" {% if selected_status == 'Rejected' %}selected{% endif %}>✕ Rejected</option>
+            </select>
+        </div>
+
+        <!-- Category Filter -->
+        <div>
+            <select id="categoryFilter" class="form-control" aria-label="Filter by category" style="height: 40px; font-size: 13px;">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Priority Filter -->
+        <div>
+            <select id="priorityFilter" class="form-control" aria-label="Filter by priority" style="height: 40px; font-size: 13px;">
+                <option value="">All Priorities</option>
+                <option value="High">🔥 High Priority</option>
+                <option value="Medium">⚡ Medium Priority</option>
+                <option value="Low">🌱 Low Priority</option>
+            </select>
+        </div>
+    </div>
+
+
+    <!-- =========================================================================
+         VIEW 1: EXECUTIVE CARDS VIEW (CLEAN, SPACIOUS, HIGH CLARITY)
+         ========================================================================= -->
+    <div id="cardsViewContainer">
+        {% for complaint in complaints %}
+        {% set c_status = complaint['status'] or 'Pending' %}
+        {% set c_esc = complaint['escalation_level'] or '' %}
+        
+        <div class="complaint-card-item complaint-record-container
+            {% if c_status == 'Pending' %}border-pending
+            {% elif c_status == 'In Progress' %}border-progress
+            {% elif c_status == 'Resolved' %}border-resolved
+            {% elif c_status == 'Closed' %}border-closed
+            {% elif c_status == 'Rejected' %}border-rejected
+            {% endif %}
+            {% if c_esc %}border-escalated{% endif %}"
+            data-id="{{ complaint['id'] }}"
+            data-status="{{ c_status }}"
+            data-category="{{ complaint['category'] or 'Other' }}"
+            data-priority="{{ complaint['priority'] or 'Medium' }}"
+            data-escalated="{% if c_esc %}1{% else %}0{% endif %}"
+            data-search-text="{{ complaint['title']|lower }} {{ complaint['description']|lower }} {{ complaint['student_name']|lower }} {{ complaint['student_roll_no']|lower }} {{ complaint['student_department']|lower }} {{ complaint['category']|lower }} #{{ complaint['id'] }} {{ complaint['complaint_id']|lower }} {{ complaint['location']|lower }}"
+        >
+
+            <!-- Card Header -->
+            <div class="complaint-card-header">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <strong style="color: #0f172a; font-size: 14px;">#{{ complaint['id'] }}</strong>
+                    {% if complaint['complaint_id'] %}
+                    <span style="font-family: monospace; font-size: 11px; background: #e2e8f0; color: #334155; padding: 2px 7px; border-radius: 4px; font-weight: 700;">
+                        {{ complaint['complaint_id'] }}
+                    </span>
+                    {% endif %}
+
+                    <!-- Status Badge with live pulse dot -->
+                    <span class="status-badge
+                        {% if c_status == 'Resolved' %}status-resolved
+                        {% elif c_status == 'In Progress' %}status-progress
+                        {% elif c_status == 'Rejected' %}status-rejected
+                        {% elif c_status == 'Closed' %}status-closed
+                        {% else %}status-pending
+                        {% endif %}" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; padding: 3px 10px;">
+                        {% if c_status == 'Pending' %}<span class="pulse-dot" style="background: #d97706;"></span> ⏳ Pending Action
+                        {% elif c_status == 'In Progress' %}<span class="pulse-dot" style="background: #0284c7;"></span> 🔄 In Progress
+                        {% elif c_status == 'Resolved' %}✓ Resolved
+                        {% elif c_status == 'Closed' %}📁 Closed
+                        {% elif c_status == 'Rejected' %}✕ Rejected
+                        {% else %}{{ c_status }}
+                        {% endif %}
+                    </span>
+
+                    <!-- Category Badge -->
+                    <span class="category-tag" style="font-size: 11px; margin: 0;">
+                        🏷️ {{ complaint['category'] or 'General' }}
+                    </span>
+
+                    <!-- Priority Badge -->
+                    <span class="priority-badge
+                        {% if complaint['priority'] == 'High' %}priority-high
+                        {% elif complaint['priority'] == 'Low' %}priority-low
+                        {% else %}priority-medium
+                        {% endif %}" style="font-size: 11px;">
+                        {{ complaint['priority'] or 'Medium' }}
+                    </span>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: #64748b;">
+                    <span>📅 {{ complaint['created_at'] or 'Date unavailable' }}</span>
+                    {% if c_esc and 'Dean' in c_esc %}
+                    <span style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 800; padding: 2px 8px; border-radius: 5px; font-size: 10.5px;">
+                        🚨 Dean Escalation (>24h Delayed)
+                    </span>
+                    {% elif c_esc and 'HOD' in c_esc %}
+                    <span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 800; padding: 2px 8px; border-radius: 5px; font-size: 10.5px;">
+                        ⚡ HOD Escalation (>12h Delayed)
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Card Body Grid -->
+            <div class="complaint-card-body">
+
+                <!-- Left Column: Details & Student Context -->
+                <div>
+                    <h3 style="margin: 0 0 8px; font-size: 16px; font-weight: 800; color: #0f172a; line-height: 1.4;">
+                        {{ complaint['title'] }}
+                    </h3>
+
+                    <!-- Student Context Box -->
+                    {% if complaint['is_anonymous'] or complaint['category'] in ['Anti-Ragging', 'Anti-Ragging / Harassment', 'Harassment'] %}
+                    <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 8px 12px; border-radius: 8px; font-weight: 700; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 10px;">
+                        🔒 Confidential Grievance (Protected Under UGC Anti-Ragging Mandate)
+                    </div>
+                    {% else %}
+                    <div class="student-profile-badge" style="margin: 6px 0 10px; font-size: 11.5px; line-height: 1.5; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 6px;">
+                            <span style="font-weight: 800; color: #0f172a; font-size: 12.5px;">
+                                👤 {{ complaint['student_name'] or 'Student' }}
+                            </span>
+                            {% if complaint['student_phone'] %}
+                            <a href="https://api.whatsapp.com/send?phone=91{{ complaint['student_phone']|replace(' ', '')|replace('+', '') }}&text=Hello%20{{ complaint['student_name'] }},%20regarding%20your%20campus%20complaint%20{{ complaint['complaint_id'] or 'CMP-' ~ complaint['id'] }}:%20" target="_blank" style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; background: #25d366; color: #ffffff; padding: 3px 9px; border-radius: 5px; text-decoration: none; font-weight: 700;">
+                                💬 WhatsApp Student
+                            </a>
+                            {% endif %}
+                        </div>
+                        <div style="color: #475569; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 4px; font-size: 11px;">
+                            <span><strong>Roll No:</strong> {{ complaint['student_roll_no'] or 'N/A' }}</span>
+                            <span><strong>Dept:</strong> {{ complaint['student_department'] or 'General' }}</span>
+                            <span><strong>Course:</strong> {{ complaint['student_course'] or 'General' }}</span>
+                            <span><strong>Sem:</strong> {{ complaint['student_semester'] or 'N/A' }}</span>
+                            <span><strong>Phone:</strong> {{ complaint['student_phone'] or 'N/A' }}</span>
+                            <span><strong>Email:</strong> {{ complaint['student_email'] or 'N/A' }}</span>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Location Tag -->
+                    {% if complaint['location'] %}
+                    <div style="margin-bottom: 8px;">
+                        <span style="font-size: 11.5px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 3px 9px; border-radius: 5px; display: inline-flex; align-items: center; gap: 4px;">
+                            📍 Location: {{ complaint['location'] }}
+                        </span>
+                    </div>
+                    {% endif %}
+
+                    <!-- Description -->
+                    <p style="margin: 8px 0; color: #334155; font-size: 13px; line-height: 1.6; background: #ffffff; padding: 10px 12px; border-radius: 6px; border: 1px solid #f1f5f9;">
+                        {{ complaint['description'] }}
+                    </p>
+
+                    <!-- FEATURE 2: VISUAL 5-STEP TRACKER -->
+                    <div class="stepper-container" style="margin: 8px 0; padding: 8px 10px;">
+                        <div class="stepper-track" style="padding: 0 4px;">
+                            <div class="stepper-step completed">
+                                <div class="stepper-bubble" style="width: 26px; height: 26px; font-size: 11px;">✓</div>
+                                <div class="stepper-title" style="font-size: 9.5px;">1. Lodged</div>
+                            </div>
+                            <div class="stepper-step {% if c_status in ['In Progress', 'Resolved', 'Closed'] %}completed{% else %}active{% endif %}">
+                                <div class="stepper-bubble" style="width: 26px; height: 26px; font-size: 11px;">{% if c_status in ['In Progress', 'Resolved', 'Closed'] %}✓{% else %}2{% endif %}</div>
+                                <div class="stepper-title" style="font-size: 9.5px;">2. Reviewed</div>
+                            </div>
+                            <div class="stepper-step {% if complaint['assigned_to'] or c_status in ['Resolved', 'Closed'] %}completed{% elif c_status == 'In Progress' %}active{% else %}pending{% endif %}">
+                                <div class="stepper-bubble" style="width: 26px; height: 26px; font-size: 11px;">{% if complaint['assigned_to'] or c_status in ['Resolved', 'Closed'] %}✓{% else %}3{% endif %}</div>
+                                <div class="stepper-title" style="font-size: 9.5px;">3. Technician</div>
+                            </div>
+                            <div class="stepper-step {% if c_status in ['Resolved', 'Closed'] %}completed{% elif c_status == 'In Progress' %}active{% else %}pending{% endif %}">
+                                <div class="stepper-bubble" style="width: 26px; height: 26px; font-size: 11px;">{% if c_status in ['Resolved', 'Closed'] %}✓{% elif c_status == 'In Progress' %}⚙️{% else %}4{% endif %}</div>
+                                <div class="stepper-title" style="font-size: 9.5px;">4. In Action</div>
+                            </div>
+                            <div class="stepper-step {% if complaint['otp_verified'] or c_status == 'Closed' %}completed{% elif c_status == 'Resolved' %}active{% else %}pending{% endif %}">
+                                <div class="stepper-bubble" style="width: 26px; height: 26px; font-size: 11px;">{% if complaint['otp_verified'] or c_status == 'Closed' %}✓{% else %}5{% endif %}</div>
+                                <div class="stepper-title" style="font-size: 9.5px;">5. Closure OTP</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Attachments & Before-After Comparison (Feature 2) -->
+                    {% if complaint['attachment'] and complaint['resolution_proof'] %}
+                    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px; margin-top: 10px;">
+                        <div style="font-size: 11px; font-weight: 800; color: #166534; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
+                            <span>📸 BEFORE VS. AFTER VERIFICATION</span>
+                            <span style="font-size: 9.5px; background: #dcfce7; color: #15803d; padding: 1px 6px; border-radius: 4px;">Verified Clean</span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                            <div style="text-align: center; background: #ffffff; border: 1px solid #fed7aa; border-radius: 6px; padding: 6px;">
+                                <span style="font-size: 10px; font-weight: 800; color: #b45309; display: block; margin-bottom: 4px;">⚠️ BEFORE (Reported Fault)</span>
+                                <a href="{{ url_for('static', filename='uploads/' ~ complaint['attachment']) }}" target="_blank">
+                                    <img src="{{ url_for('static', filename='uploads/' ~ complaint['attachment']) }}" style="max-height: 80px; width: auto; max-width: 100%; border-radius: 4px; object-fit: cover;">
+                                </a>
+                            </div>
+                            <div style="text-align: center; background: #ffffff; border: 1px solid #a7f3d0; border-radius: 6px; padding: 6px;">
+                                <span style="font-size: 10px; font-weight: 800; color: #059669; display: block; margin-bottom: 4px;">✅ AFTER (Duty Fixed)</span>
+                                <a href="{{ url_for('static', filename='uploads/' ~ complaint['resolution_proof']) }}" target="_blank">
+                                    <img src="{{ url_for('static', filename='uploads/' ~ complaint['resolution_proof']) }}" style="max-height: 80px; width: auto; max-width: 100%; border-radius: 4px; object-fit: cover;">
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+                        {% if complaint['attachment'] %}
+                        <a href="{{ url_for('static', filename='uploads/' ~ complaint['attachment']) }}" target="_blank" class="evidence-thumbnail-link" style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; text-decoration: none; font-weight: 600;">
+                            📸 Student Photo Evidence
+                        </a>
+                        {% endif %}
+
+                        {% if complaint['resolution_proof'] %}
+                        <a href="{{ url_for('static', filename='uploads/' ~ complaint['resolution_proof']) }}" target="_blank" class="evidence-thumbnail-link" style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; text-decoration: none; font-weight: 600;">
+                            ✅ Verified Resolution Photo (After Repair)
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <!-- AI Chips -->
+                    <div style="margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                        {% if complaint['urgency_score'] %}
+                        <span class="chip-urgency" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px;">
+                            ⚡ Urgency: {{ complaint['urgency_score'] }}/10
+                        </span>
+                        {% endif %}
+                        {% if complaint['sentiment'] %}
+                        <span class="chip-sentiment" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px;">
+                            🎭 {{ complaint['sentiment'] }}
+                        </span>
+                        {% endif %}
+                        <span class="chip-sla" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px;">
+                            ⏱️ SLA: {{ complaint['sla_hours'] or 48 }}h
+                        </span>
+                        {% if complaint['upvotes'] %}
+                        <span style="font-size: 10.5px; font-weight: 700; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; padding: 2px 7px; border-radius: 4px;">
+                            🔥 {{ complaint['upvotes'] }} Student Upvotes
+                        </span>
+                        {% endif %}
+                        {% if complaint['rating'] %}
+                        <span style="font-size: 10.5px; font-weight: 700; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 2px 7px; border-radius: 4px;">
+                            ⭐ {{ complaint['rating'] }}/5 Student Feedback
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Right Column: Administrative Action Drawer -->
+                <div class="complaint-action-drawer">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0;">
+                        <strong style="color: #0f172a; font-size: 12.5px;">⚙️ Administrative Action & Resolution</strong>
+                        <span style="font-size: 10.5px; color: #64748b;">SMS & Email sync</span>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('update_complaint', complaint_id=complaint['id']) }}" enctype="multipart/form-data" class="update-form">
+                        <input type="hidden" name="current_filter" class="formCurrentFilterInput" value="{{ selected_status or '' }}">
+
+                        <!-- FEATURE 1: ANTI-FRAUD STUDENT RESOLUTION OTP VERIFICATION -->
+                        <div style="margin-bottom: 8px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 10px;">
+                            <div style="font-size: 10px; font-weight: 800; color: #92400e; display: flex; justify-content: space-between; align-items: center;">
+                                <span>🔐 Student Closure OTP:</span>
+                                <span style="background: #1e3a8a; color: #fff; font-family: monospace; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">{{ complaint['closure_otp'] or '5839' }}</span>
+                            </div>
+                            <div style="display: flex; gap: 6px; margin-top: 4px; align-items: center;">
+                                <input type="text" id="adminOtpInput-{{ complaint['id'] }}" placeholder="Enter Student OTP..." class="form-control" style="font-size: 11px; height: 28px; width: 130px; font-family: monospace;" value="{% if complaint['otp_verified'] %}{{ complaint['closure_otp'] }}{% endif %}" {% if complaint['otp_verified'] %}disabled{% endif %}>
+                                {% if complaint['otp_verified'] %}
+                                <span style="font-size: 10px; font-weight: 800; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 3px 6px; border-radius: 4px;">✓ Verified</span>
+                                {% else %}
+                                <button type="button" onclick="verifyAdminOtp({{ complaint['id'] }})" class="btn-outline" style="font-size: 10px; padding: 2px 8px; height: 28px; background: #ffffff; color: #b45309; border-color: #fcd34d; font-weight: 700; cursor: pointer;">
+                                    Verify OTP
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Status Select -->
+                        <div style="margin-bottom: 8px;">
+                            <label for="status-{{ complaint['id'] }}" style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block;">
+                                Set Complaint Status *
+                            </label>
+                            <select name="status" id="status-{{ complaint['id'] }}" class="form-control" required style="font-size: 12px; height: 34px; font-weight: 700;">
+                                {% for st in ['Pending', 'In Progress', 'Resolved', 'Closed', 'Rejected'] %}
+                                <option value="{{ st }}" {% if complaint['status'] == st %}selected{% endif %}>
+                                    {% if st == 'Pending' %}⏳ Pending Review
+                                    {% elif st == 'In Progress' %}🔄 In Progress
+                                    {% elif st == 'Resolved' %}✅ Resolved
+                                    {% elif st == 'Closed' %}📁 Closed
+                                    {% elif st == 'Rejected' %}✕ Rejected
+                                    {% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Response Note with Quick Reply Pills -->
+                        <div style="margin-bottom: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px;">
+                                <label for="response-{{ complaint['id'] }}" style="font-size: 11px; font-weight: 700; color: #334155;">
+                                    Official Resolution Note
+                                </label>
+                                <button type="button" class="reply-pill-btn" onclick="aiGenerateResolutionNote({{ complaint['id'] }}, '{{ complaint['title']|replace("'", "\\'") }}', '{{ complaint['category'] }}')" style="background: linear-gradient(135deg, #eff6ff, #dbeafe); color: #1d4ed8; border-color: #93c5fd; font-weight: 800; cursor: pointer;">
+                                    ✨ AI Draft Official Note
+                                </button>
+                            </div>
+                            <textarea
+                                name="admin_response"
+                                id="response-{{ complaint['id'] }}"
+                                class="form-control"
+                                rows="2"
+                                maxlength="2000"
+                                placeholder="Explain resolution or action taken for the student..."
+                                style="font-size: 12px; resize: vertical;"
+                            >{{ complaint['admin_response'] or '' }}</textarea>
+
+                            <!-- Quick Reply Template Buttons -->
+                            <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px;">
+                                <button type="button" class="reply-pill-btn" onclick="insertReply('response-{{ complaint['id'] }}', 'Technician has been dispatched to inspect and resolve this issue.')">+ Dispatched</button>
+                                <button type="button" class="reply-pill-btn" onclick="insertReply('response-{{ complaint['id'] }}', 'Required replacement parts have been requisitioned from campus stores.')">+ Parts Requisitioned</button>
+                                <button type="button" class="reply-pill-btn" onclick="insertReply('response-{{ complaint['id'] }}', 'Work successfully completed and verified by campus duty staff.')">+ Resolved & Tested</button>
+                            </div>
+                        </div>
+
+                        <!-- Duty Technician Dropdown -->
+                        <div style="margin-bottom: 8px;">
+                            <label for="technician-{{ complaint['id'] }}" style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block;">
+                                🔧 Assign Duty Technician (Staff Scorecard)
+                            </label>
+                            <select name="assigned_to" id="technician-{{ complaint['id'] }}" class="form-control" style="font-size: 11.5px; height: 32px;">
+                                <option value="">-- Unassigned / Pool --</option>
+                                {% for tech in technicians %}
+                                <option value="{{ tech['name'] }}" {% if complaint['assigned_to'] == tech['name'] %}selected{% endif %}>
+                                    {{ tech['name'] }} ({{ tech['trade'] }}) &bull; Active Load: {{ tech['current_load'] }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Repair Cost & Parts Replaced -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+                            <div>
+                                <label for="cost-{{ complaint['id'] }}" style="font-size: 10.5px; font-weight: 700; color: #475569;">Cost (₹)</label>
+                                <input type="number" step="0.01" name="repair_cost" id="cost-{{ complaint['id'] }}" class="form-control" placeholder="0.00" value="{{ complaint['repair_cost'] or '' }}" style="font-size: 11.5px; height: 30px;">
+                            </div>
+                            <div>
+                                <label for="parts-{{ complaint['id'] }}" style="font-size: 10.5px; font-weight: 700; color: #475569;">Parts Replaced</label>
+                                <input type="text" name="repair_parts" id="parts-{{ complaint['id'] }}" class="form-control" placeholder="e.g. MCB, Valve" value="{{ complaint['repair_parts'] or '' }}" style="font-size: 11.5px; height: 30px;">
+                            </div>
+                        </div>
+
+                        <!-- Resolution Proof Photo -->
+                        <div style="margin-bottom: 10px;">
+                            <label for="proof-{{ complaint['id'] }}" style="font-size: 10.5px; font-weight: 700; color: #475569; display: block; margin-bottom: 2px;">
+                                📸 Proof Photo (After Repair Verification)
+                            </label>
+                            <input type="file" name="resolution_proof" id="proof-{{ complaint['id'] }}" accept="image/*" class="form-control" style="font-size: 10.5px; padding: 3px;">
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button type="submit" class="btn-primary" style="width: 100%; font-size: 12px; font-weight: 700; padding: 7px 12px; min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                            <span>💾 Save Changes & Notify Student</span> &rarr;
+                        </button>
+
+                        {% if complaint['assigned_to'] %}
+                        <a href="{{ url_for('work_order_gatepass', complaint_id=complaint['id']) }}" target="_blank" class="btn-outline" style="margin-top: 6px; text-align: center; font-size: 11px; padding: 5px 10px; display: block; text-decoration: none; border-color: #3b82f6; color: #1d4ed8; background: #eff6ff; border-radius: 6px; font-weight: 700;">
+                            🛡️ Print Technician Gate Pass & Work Order
+                        </a>
+                        {% endif %}
+                    </form>
+                </div>
+
+            </div>
+
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding: 40px; text-align: center;">
+            <div style="font-size: 40px; margin-bottom: 10px;">📋</div>
+            <h3>No complaints found</h3>
+            <p style="color: #64748b;">Complaints submitted by students will appear here.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+
+    <!-- =========================================================================
+         VIEW 2: COMPACT TABLE VIEW (FOR DENSE SCANNING)
+         ========================================================================= -->
+    <div id="tableViewContainer" class="table-container" style="display: none;">
+        <table class="data-table" id="complaintsTable">
+            <thead>
+                <tr>
+                    <th>Ref / ID</th>
+                    <th>Student & Title</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>SLA & Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for complaint in complaints %}
+                {% set c_status = complaint['status'] or 'Pending' %}
+                {% set c_esc = complaint['escalation_level'] or '' %}
+                <tr class="complaint-table-row complaint-record-container"
+                    data-id="{{ complaint['id'] }}"
+                    data-status="{{ c_status }}"
+                    data-category="{{ complaint['category'] or 'Other' }}"
+                    data-priority="{{ complaint['priority'] or 'Medium' }}"
+                    data-escalated="{% if c_esc %}1{% else %}0{% endif %}"
+                    data-search-text="{{ complaint['title']|lower }} {{ complaint['student_name']|lower }} {{ complaint['student_roll_no']|lower }} {{ complaint['category']|lower }} #{{ complaint['id'] }}"
+                >
+                    <td>
+                        <strong>#{{ complaint['id'] }}</strong>
+                        {% if complaint['complaint_id'] %}
+                        <div class="table-subtext" style="font-family: monospace; font-size: 11px;">{{ complaint['complaint_id'] }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong style="color: #0f172a;">{{ complaint['title'] }}</strong>
+                        <div class="table-subtext" style="color: #475569; margin-top: 2px;">
+                            👤 {{ complaint['student_name'] or 'Student' }} ({{ complaint['student_roll_no'] or 'N/A' }})
+                            {% if complaint['location'] %}&bull; 📍 {{ complaint['location'] }}{% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="category-tag" style="font-size: 11px;">{{ complaint['category'] or 'General' }}</span>
+                    </td>
+                    <td>
+                        <span class="priority-badge
+                            {% if complaint['priority'] == 'High' %}priority-high
+                            {% elif complaint['priority'] == 'Low' %}priority-low
+                            {% else %}priority-medium
+                            {% endif %}" style="font-size: 11px;">
+                            {{ complaint['priority'] or 'Medium' }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="status-badge
+                            {% if c_status == 'Resolved' %}status-resolved
+                            {% elif c_status == 'In Progress' %}status-progress
+                            {% elif c_status == 'Rejected' %}status-rejected
+                            {% elif c_status == 'Closed' %}status-closed
+                            {% else %}status-pending
+                            {% endif %}" style="font-size: 11px;">
+                            {{ c_status }}
+                        </span>
+                    </td>
+                    <td>
+                        <div style="font-size: 11px; color: #475569;">{{ complaint['created_at'][:10] if complaint['created_at'] else 'N/A' }}</div>
+                        {% if c_esc %}
+                        <span style="font-size: 10px; font-weight: 800; color: #b91c1c; background: #fee2e2; padding: 1px 5px; border-radius: 4px;">SLA Alert</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button type="button" onclick="focusComplaintCard({{ complaint['id'] }})" class="btn-outline" style="font-size: 11px; padding: 4px 8px; width: auto; min-height: 28px;">
+                            View Details &rarr;
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Empty Filter Notice -->
+    <div id="noSearchResults" class="empty-state" style="display: none; padding: 40px; text-align: center;">
+        <div style="font-size: 38px; margin-bottom: 10px;">🔍</div>
+        <h3 style="color: #0f172a; margin-bottom: 6px;">No complaints match this filter</h3>
+        <p style="color: #64748b; margin-bottom: 14px;">Try selecting a different status card or clearing your search keywords.</p>
+        <button type="button" onclick="resetAllFilters()" class="btn-primary" style="width: auto; padding: 8px 18px; font-size: 12.5px;">
+            Reset All Filters
+        </button>
+    </div>
+
+</div>
+
+
+<!-- =========================================================================
+     JAVASCRIPT: CLIENT-SIDE INSTANT KPI CARD & STATUS FILTERING
+     ========================================================================= -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const searchInput = document.getElementById("complaintSearch");
+    const statusSelect = document.getElementById("statusFilter");
+    const categorySelect = document.getElementById("categoryFilter");
+    const prioritySelect = document.getElementById("priorityFilter");
+    const visibleCountElem = document.getElementById("visibleCount");
+    const resetFiltersBtn = document.getElementById("resetFiltersBtn");
+    const noResultsDiv = document.getElementById("noSearchResults");
+
+    const kpiCards = document.querySelectorAll("#kpiCardsContainer .stat-card-clickable");
+    const statusPills = document.querySelectorAll("#statusFilterPills .filter-pill");
+    const cardItems = document.querySelectorAll("#cardsViewContainer .complaint-record-container");
+    const tableRows = document.querySelectorAll("#tableViewContainer .complaint-record-container");
+
+    let currentStatusFilter = "all";
+    let isEscalatedOnly = false;
+
+    // Check URL parameters on page load
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialStatus = urlParams.get("status");
+    const initialEscalated = urlParams.get("escalated");
+
+    if (initialEscalated) {
+        currentStatusFilter = "Escalated";
+        isEscalatedOnly = true;
+    } else if (initialStatus && ["Pending", "In Progress", "Resolved", "Closed", "Rejected"].includes(initialStatus)) {
+        currentStatusFilter = initialStatus;
+    }
+
+    applyActiveFilterStyles(currentStatusFilter);
+    filterAllRecords();
+
+    // KPI Card Click Handlers
+    kpiCards.forEach(function (card) {
+        card.addEventListener("click", function () {
+            const filterValue = card.getAttribute("data-filter");
+            setStatusFilter(filterValue);
+        });
+
+        card.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                card.click();
+            }
+        });
+    });
+
+    // Pill Click Handlers
+    statusPills.forEach(function (pill) {
+        pill.addEventListener("click", function () {
+            const pillValue = pill.getAttribute("data-status-pill");
+            setStatusFilter(pillValue);
+        });
+    });
+
+    // Select Dropdowns & Search
+    statusSelect.addEventListener("change", function () {
+        const val = statusSelect.value || "all";
+        setStatusFilter(val);
+    });
+
+    searchInput.addEventListener("input", filterAllRecords);
+    categorySelect.addEventListener("change", filterAllRecords);
+    prioritySelect.addEventListener("change", filterAllRecords);
+
+    function setStatusFilter(filterValue) {
+        if (filterValue === "Escalated") {
+            isEscalatedOnly = true;
+            currentStatusFilter = "Escalated";
+        } else {
+            isEscalatedOnly = false;
+            currentStatusFilter = filterValue || "all";
+        }
+
+        // Sync dropdown
+        if (["Pending", "In Progress", "Resolved", "Closed", "Rejected"].includes(currentStatusFilter)) {
+            statusSelect.value = currentStatusFilter;
+        } else {
+            statusSelect.value = "";
+        }
+
+        // Update current_filter hidden inputs in all forms on page
+        document.querySelectorAll(".formCurrentFilterInput").forEach(function(inp) {
+            inp.value = (currentStatusFilter !== "all" && currentStatusFilter !== "Escalated") ? currentStatusFilter : "";
+        });
+
+        applyActiveFilterStyles(currentStatusFilter);
+        filterAllRecords();
+
+        // Update URL state without page reload
+        const newUrl = new URL(window.location);
+        if (currentStatusFilter !== "all") {
+            if (currentStatusFilter === "Escalated") {
+                newUrl.searchParams.set("escalated", "1");
+                newUrl.searchParams.delete("status");
+            } else {
+                newUrl.searchParams.set("status", currentStatusFilter);
+                newUrl.searchParams.delete("escalated");
+            }
+        } else {
+            newUrl.searchParams.delete("status");
+            newUrl.searchParams.delete("escalated");
+        }
+        window.history.replaceState({}, "", newUrl);
+    }
+
+    function applyActiveFilterStyles(activeVal) {
+        // Highlight active stat card
+        kpiCards.forEach(function (card) {
+            const filterAttr = card.getAttribute("data-filter");
+            const indicator = card.querySelector(".active-filter-indicator");
+            if (filterAttr === activeVal || (activeVal === "all" && filterAttr === "all")) {
+                card.classList.add("active-filter");
+                if (indicator) indicator.style.display = "inline-flex";
+            } else {
+                card.classList.remove("active-filter");
+                if (indicator) indicator.style.display = "none";
+            }
+        });
+
+        // Highlight active status pill
+        statusPills.forEach(function (pill) {
+            const pillAttr = pill.getAttribute("data-status-pill");
+            if (pillAttr === activeVal) {
+                pill.classList.add("active");
+            } else {
+                pill.classList.remove("active");
+            }
+        });
+    }
+
+    function filterAllRecords() {
+        const searchText = searchInput.value.toLowerCase().trim();
+        const selectedCat = categorySelect.value;
+        const selectedPri = prioritySelect.value;
+        let visibleCount = 0;
+
+        function checkRecord(rec) {
+            const recordStatus = rec.getAttribute("data-status");
+            const recordCat = rec.getAttribute("data-category");
+            const recordPri = rec.getAttribute("data-priority");
+            const isEsc = rec.getAttribute("data-escalated") === "1";
+            const searchData = rec.getAttribute("data-search-text");
+
+            // Status Match
+            let matchesStatus = false;
+            if (isEscalatedOnly) {
+                matchesStatus = isEsc;
+            } else if (currentStatusFilter === "all") {
+                matchesStatus = true;
+            } else if (currentStatusFilter === "Resolved") {
+                matchesStatus = (recordStatus === "Resolved" || recordStatus === "Closed");
+            } else {
+                matchesStatus = (recordStatus === currentStatusFilter);
+            }
+
+            // Category & Priority
+            const matchesCategory = !selectedCat || recordCat === selectedCat;
+            const matchesPriority = !selectedPri || recordPri === selectedPri;
+            const matchesSearch = !searchText || searchData.includes(searchText);
+
+            return matchesStatus && matchesCategory && matchesPriority && matchesSearch;
+        }
+
+        // Apply to Card items
+        cardItems.forEach(function (card) {
+            const show = checkRecord(card);
+            card.style.display = show ? "block" : "none";
+            if (show) visibleCount++;
+        });
+
+        // Apply to Table rows
+        tableRows.forEach(function (row) {
+            const show = checkRecord(row);
+            row.style.display = show ? "" : "none";
+        });
+
+        // Update counter and notices
+        visibleCountElem.innerText = visibleCount;
+        noResultsDiv.style.display = visibleCount === 0 ? "block" : "none";
+
+        const hasActiveFilters = (currentStatusFilter !== "all" || searchText !== "" || selectedCat !== "" || selectedPri !== "");
+        resetFiltersBtn.style.display = hasActiveFilters ? "inline-block" : "none";
+    }
+
+    window.resetAllFilters = function () {
+        searchInput.value = "";
+        categorySelect.value = "";
+        prioritySelect.value = "";
+        setStatusFilter("all");
+    };
+
+    window.switchView = function (mode) {
+        const cardsCont = document.getElementById("cardsViewContainer");
+        const tableCont = document.getElementById("tableViewContainer");
+        const btnCards = document.getElementById("viewCardsBtn");
+        const btnTable = document.getElementById("viewTableBtn");
+
+        if (mode === "table") {
+            cardsCont.style.display = "none";
+            tableCont.style.display = "block";
+            btnTable.style.background = "#1e3a8a";
+            btnTable.style.color = "#ffffff";
+            btnCards.style.background = "transparent";
+            btnCards.style.color = "#475569";
+        } else {
+            cardsCont.style.display = "block";
+            tableCont.style.display = "none";
+            btnCards.style.background = "#1e3a8a";
+            btnCards.style.color = "#ffffff";
+            btnTable.style.background = "transparent";
+            btnTable.style.color = "#475569";
+        }
+    };
+
+    window.insertReply = function (textareaId, text) {
+        const ta = document.getElementById(textareaId);
+        if (ta) {
+            if (ta.value.trim().length > 0) {
+                ta.value = ta.value.trim() + " " + text;
+            } else {
+                ta.value = text;
+            }
+            ta.focus();
+        }
+    };
+
+    
+    
+    window.aiGenerateResolutionNote = function(cid, title, category) {
+        const parts = document.getElementById("parts-" + cid)?.value || "";
+        const cost = document.getElementById("cost-" + cid)?.value || "";
+        const techSelect = document.getElementById("technician-" + cid);
+        const tech = techSelect ? techSelect.value : "";
+
+        fetch("/api/ai-draft-resolution", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: title, category: category, parts: parts, cost: cost, technician: tech })
+        })
+        .then(r => r.json())
+        .then(data => {
+            const ta = document.getElementById("response-" + cid);
+            if (ta && data.note) {
+                ta.value = data.note;
+                ta.focus();
+            }
+        })
+        .catch(err => alert("Error generating AI note."));
+    };
+
+    window.verifyAdminOtp = function(cid) {
+        const inp = document.getElementById("adminOtpInput-" + cid);
+        const otpVal = inp ? inp.value.trim() : "";
+        if (!otpVal) {
+            alert("Please enter the 4-digit student Closure OTP.");
+            return;
+        }
+
+        fetch("/api/verify-closure-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ complaint_id: cid, otp: otpVal })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert("✓ " + data.message);
+                window.location.reload();
+            } else {
+                alert("✕ " + data.message);
+            }
+        })
+        .catch(err => alert("Error verifying OTP."));
+    };
+
+    window.focusComplaintCard = function (cid) {
+        switchView('cards');
+        const card = document.querySelector(`.complaint-card-item[data-id="${cid}"]`);
+        if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.style.outline = "3px solid #3b82f6";
+            setTimeout(function () { card.style.outline = ""; }, 2500);
+        }
+    };
+});
+</script>
+
+{% endblock %}

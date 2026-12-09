@@ -1,0 +1,21 @@
+{
+  "name": "CampusCare AI - University Grievance Portal",
+  "short_name": "CampusCare",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#1e3a8a",
+  "description": "Shri Vishwakarma Skill University Grievance & Student Support Portal",
+  "icons": [
+    {
+      "src": "/static/images/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/images/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

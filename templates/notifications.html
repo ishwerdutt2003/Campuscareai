@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications | CampusCare AI{% endblock %}
+{% block page_heading %}Notification Center{% endblock %}
+
+{% block content %}
+
+<div class="panel">
+
+    <div class="panel-header">
+        <div>
+            <h3>Recent Alerts & Updates</h3>
+            <p>Real-time notifications dispatched via Portal, SMS, and Email.</p>
+        </div>
+
+        {% if notifications %}
+        <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+            <button type="submit" class="btn-outline">
+                ✓ Mark All as Read
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if not notifications %}
+    <div class="empty-state">
+        <div class="empty-icon">🔔</div>
+        <h3>No Notifications Yet</h3>
+        <p>You are all caught up! New updates regarding your complaints will appear here.</p>
+        <a href="{{ url_for('dashboard') }}" class="btn-primary" style="display:inline-flex; width:auto; margin-top:14px;">
+            Go to Dashboard
+        </a>
+    </div>
+    {% else %}
+
+    <div class="notifications-list">
+        {% for notif in notifications %}
+        <div class="notification-item {% if not notif['is_read'] %}unread{% endif %}">
+            <div class="notif-icon-col">
+                {% if notif['type'] == 'success' %}
+                    <span class="notif-badge success">✅</span>
+                {% elif notif['type'] == 'update' %}
+                    <span class="notif-badge update">🔄</span>
+                {% elif notif['type'] == 'security' %}
+                    <span class="notif-badge security">🔐</span>
+                {% else %}
+                    <span class="notif-badge info">ℹ️</span>
+                {% endif %}
+            </div>
+
+            <div class="notif-content-col">
+                <div class="notif-header-row">
+                    <strong>{{ notif['title'] }}</strong>
+                    <span class="notif-time">{{ notif['created_at'] }}</span>
+                </div>
+
+                <p class="notif-message">{{ notif['message'] }}</p>
+
+                <div class="notif-channels">
+                    <span class="channel-pill in-app">📱 Portal</span>
+                    <span class="channel-pill sms">📲 SMS Dispatched</span>
+                    <span class="channel-pill email">📧 Email Dispatched</span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

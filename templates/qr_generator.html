@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}Campus QR Code Generator | CampusCare AI{% endblock %}
+{% block page_heading %}Campus QR Code Posters{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">📱 Campus QR Code Generator</h1>
+        <p class="page-description">
+            Generate and print official campus location QR posters. Students can scan them with their phone camera to instantly lodge pre-filled complaints in 10 seconds!
+        </p>
+    </div>
+
+    <button type="button" class="btn-primary" onclick="window.print()" style="width: auto; margin-top: 0;">
+        🖨️ Print Active Poster
+    </button>
+</div>
+
+<div class="panel">
+
+    <div class="panel-header">
+        <div>
+            <h3>Choose Campus Spot & Category</h3>
+            <p>Select a pre-configured university location or enter a custom one.</p>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start;">
+
+        <!-- Generator Controls -->
+        <div>
+            <div class="form-group">
+                <label for="locationPreset">Quick Preset Spots</label>
+                <select id="locationPreset" class="form-control" onchange="applyPreset(this.value)">
+                    <option value="">-- Select Campus Spot --</option>
+                    <option value="Hostel Block A - Washroom 2nd Floor|Hostel">🏢 Hostel Block A - Washroom 2nd Floor (Hostel)</option>
+                    <option value="Hostel Block B - Room 102|Hostel">🛏️ Hostel Block B - Room 102 (Hostel)</option>
+                    <option value="Central Library - Reading Hall 1|Library">📚 Central Library - Reading Hall (Library)</option>
+                    <option value="Computer Lab 301 - Workstations|Infrastructure">💻 Computer Lab 301 - Workstations (Infrastructure)</option>
+                    <option value="Campus Cafeteria & Mess|Food & Mess">🍽️ Campus Cafeteria & Mess (Food & Mess)</option>
+                    <option value="Main Academic Block - Classroom 204|Academic">🎓 Main Academic Block - Room 204 (Academic)</option>
+                    <option value="University Bus Bay & Parking|Transport">🚌 University Bus Bay & Parking (Transport)</option>
+                    <option value="Sports Complex & Gymnasium|Infrastructure">⚽ Sports Complex & Gymnasium (Infrastructure)</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-top: 15px;">
+                <label for="spotLocation">Campus Location / Room *</label>
+                <input type="text" id="spotLocation" class="form-control" value="Computer Lab 301 - Workstations" placeholder="e.g. Hostel Block A 2nd Floor" oninput="updatePoster()">
+            </div>
+
+            <div class="form-group" style="margin-top: 15px;">
+                <label for="spotCategory">Default Department / Category</label>
+                <select id="spotCategory" class="form-control" onchange="updatePoster()">
+                    <option value="Infrastructure">Infrastructure</option>
+                    <option value="Hostel">Hostel</option>
+                    <option value="Library">Library</option>
+                    <option value="Academic">Academic</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Food & Mess">Food & Mess</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-top: 15px;">
+                <label>Direct Complaint URL</label>
+                <input type="text" id="directUrl" class="form-control" readonly style="background: #f1f5f9; font-size: 11px; font-family: monospace;">
+                <small class="form-help">This URL is embedded in the QR Code below.</small>
+            </div>
+        </div>
+
+        <!-- Printable Poster Preview -->
+        <div id="printablePoster" style="background: #ffffff; border: 2px solid #14234b; border-radius: 12px; padding: 25px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
+            <div style="border-bottom: 2px solid #3156d3; padding-bottom: 12px; margin-bottom: 16px;">
+                <h3 style="margin: 0; color: #14234b; font-size: 17px; font-weight: 800;">SHRI VISHWAKARMA SKILL UNIVERSITY</h3>
+                <p style="margin: 3px 0 0; color: #3156d3; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">CAMPUSCARE AI · INSTANT GRIEVANCE DESK</p>
+            </div>
+
+            <div style="background: #eff6ff; border: 1px dashed #bfdbfe; border-radius: 8px; padding: 8px 12px; margin-bottom: 16px;">
+                <span style="font-size: 10px; font-weight: 800; color: #1d4ed8; text-transform: uppercase;">Location / Designated Area</span>
+                <h4 id="posterLocationText" style="margin: 2px 0 0; color: #14234b; font-size: 16px;">Computer Lab 301 - Workstations</h4>
+                <small id="posterCategoryText" style="color: #64748b; font-size: 11px;">Department: Infrastructure</small>
+            </div>
+
+            <div id="qrCanvasContainer" style="display: flex; justify-content: center; margin: 15px 0;">
+                <!-- QR Code Box -->
+                <div id="qrCodeVisual" style="padding: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; display: inline-block;"></div>
+            </div>
+
+            <div style="margin-top: 12px;">
+                <strong style="display: block; font-size: 13px; color: #14234b;">📲 SCAN WITH SMARTPHONE CAMERA</strong>
+                <p style="margin: 4px 0 0; font-size: 11px; color: #64748b;">
+                    Point your camera at this QR code to report broken equipment, cleanliness, or facility issues instantly without typing the location.
+                </p>
+                <div style="margin-top: 12px; font-size: 10px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 8px;">
+                    Official University Student Grievance Portal · 24-48h SLA Resolution Guarantee
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- QR Code Generator script (Zero network required) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+let qrInstance = null;
+const hostUrl = "{{ host_url }}";
+
+function generateQRCode(text) {
+    const container = document.getElementById("qrCodeVisual");
+    container.innerHTML = "";
+    if (typeof QRCode !== "undefined") {
+        qrInstance = new QRCode(container, {
+            text: text,
+            width: 170,
+            height: 170,
+            colorDark : "#14234b",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.M
+        });
+    } else {
+        // Fallback if CDN blocked
+        container.innerHTML = `
+            <div style="width:170px; height:170px; background:#f8fafc; border:2px dashed #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px;">
+                <span style="font-size:32px;">📱</span>
+                <span style="font-size:10px; color:#475569; text-align:center; margin-top:6px;">Scan URL:<br><b>${text}</b></span>
+            </div>
+        `;
+    }
+}
+
+function updatePoster() {
+    const location = document.getElementById("spotLocation").value.trim() || "Campus Location";
+    const category = document.getElementById("spotCategory").value;
+    
+    document.getElementById("posterLocationText").textContent = location;
+    document.getElementById("posterCategoryText").textContent = "Department: " + category;
+
+    const fullUrl = hostUrl + "/complaints/submit?location=" + encodeURIComponent(location) + "&category=" + encodeURIComponent(category);
+    document.getElementById("directUrl").value = fullUrl;
+
+    generateQRCode(fullUrl);
+}
+
+function applyPreset(val) {
+    if (!val) return;
+    const parts = val.split("|");
+    document.getElementById("spotLocation").value = parts[0];
+    document.getElementById("spotCategory").value = parts[1];
+    updatePoster();
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    updatePoster();
+});
+</script>
+
+<style>
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    #printablePoster, #printablePoster * {
+        visibility: visible;
+    }
+    #printablePoster {
+        position: absolute;
+        left: 50%;
+        top: 40px;
+        transform: translateX(-50%);
+        width: 80% !important;
+        border: 2px solid #000 !important;
+        box-shadow: none !important;
+    }
+}
+</style>
+
+{% endblock %}

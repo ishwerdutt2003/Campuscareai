@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block title %}Student Registration | CampusCare AI{% endblock %}
+
+{% block auth_content %}
+
+<div class="auth-page">
+
+    <div class="auth-left">
+
+        <a href="{{ url_for('login') }}" class="auth-brand">
+            <span class="brand-icon"></span>
+            <span>
+                <strong>CampusCare AI</strong>
+                <small>UNIVERSITY COMPLAINT PORTAL</small>
+            </span>
+        </a>
+
+        <div class="auth-hero">
+
+            <div class="hero-badge">VERIFIED STUDENT REGISTRATION</div>
+
+            <h1>Make Your<br>
+                <span>Campus Better.</span>
+            </h1>
+
+            <p>
+                Join CampusCare AI to report university issues,
+                track complaint progress, and contribute to a
+                transparent and safe campus environment.
+            </p>
+
+            <div class="feature-item">
+                <span class="feature-icon"></span>
+                Verified student accountability
+            </div>
+
+            <div class="feature-item">
+                <span class="feature-icon"></span>
+                Track real-time resolution timeline
+            </div>
+
+            <div class="feature-item">
+                <span class="feature-icon"></span>
+                100% Confidential Anti-Ragging protection
+            </div>
+
+        </div>
+
+        <div class="auth-university">
+            Shri Vishwakarma Skill University<br>
+            <span>Dudhola, Palwal, Haryana</span>
+        </div>
+
+    </div>
+
+    <div class="auth-right">
+
+        <div class="auth-card signup-card" style="max-width: 580px;">
+
+            <div class="auth-heading">
+                <div class="auth-icon">🎓</div>
+                <h2>Create Student Account</h2>
+                <p>Register with your university details for verified campus access.</p>
+            </div>
+
+            <form method="POST" action="{{ url_for('signup') }}">
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                    <div>
+                        <label for="name">Full Name *</label>
+                        <input
+                            type="text"
+                            id="name"
+                            name="name"
+                            placeholder="e.g. Kulmohan Singh"
+                            autocomplete="name"
+                            maxlength="100"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label for="roll_no">Roll Number *</label>
+                        <input
+                            type="text"
+                            id="roll_no"
+                            name="roll_no"
+                            placeholder="e.g. 23001010045"
+                            autocomplete="off"
+                            maxlength="30"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                    <div>
+                        <label for="email">University / Personal Email *</label>
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="student@svsu.ac.in or gmail"
+                            autocomplete="email"
+                            maxlength="150"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label for="phone">Phone Number *</label>
+                        <input
+                            type="tel"
+                            id="phone"
+                            name="phone"
+                            placeholder="e.g. 9876543210"
+                            autocomplete="tel"
+                            maxlength="15"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                    <div>
+                        <label for="department">Department *</label>
+                        <select id="department" name="department" class="form-control" required style="background:#fff;">
+                            <option value="" disabled selected>Select Department</option>
+                            <option value="Computer Science & Engineering">Computer Science & Engineering</option>
+                            <option value="Electronics & Communication">Electronics & Communication</option>
+                            <option value="Mechanical & Automotive">Mechanical & Automotive</option>
+                            <option value="Civil & Infrastructure">Civil & Infrastructure</option>
+                            <option value="Management & Commerce">Management & Commerce</option>
+                            <option value="Applied Sciences & Humanities">Applied Sciences & Humanities</option>
+                            <option value="Skill & Vocational Studies">Skill & Vocational Studies</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="course">Course / Degree *</label>
+                        <input
+                            type="text"
+                            id="course"
+                            name="course"
+                            placeholder="e.g. B.Tech CSE, B.Voc, BCA"
+                            autocomplete="off"
+                            maxlength="60"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                    <div>
+                        <label for="semester">Current Semester *</label>
+                        <select id="semester" name="semester" class="form-control" required style="background:#fff;">
+                            <option value="" disabled selected>Select Semester</option>
+                            <option value="1st Semester">1st Semester</option>
+                            <option value="2nd Semester">2nd Semester</option>
+                            <option value="3rd Semester">3rd Semester</option>
+                            <option value="4th Semester">4th Semester</option>
+                            <option value="5th Semester">5th Semester</option>
+                            <option value="6th Semester">6th Semester</option>
+                            <option value="7th Semester">7th Semester</option>
+                            <option value="8th Semester">8th Semester</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="password">Create Password *</label>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Min. 8 characters"
+                            autocomplete="new-password"
+                            minlength="8"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div>
+                    <label for="confirm_password">Confirm Password *</label>
+                    <input
+                        type="password"
+                        id="confirm_password"
+                        name="confirm_password"
+                        placeholder="Re-enter password"
+                        autocomplete="new-password"
+                        minlength="8"
+                        required
+                    >
+                </div>
+
+                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 14px; margin-top: 15px; font-size: 11.5px; color: #166534; line-height: 1.5;">
+                    🛡️ <strong>Student Accountability & Safety:</strong> Details are verified by Admin & HOD to prevent false submissions. For your protection, <strong>Anti-Ragging & Harassment</strong> complaints automatically mask all personal information.
+                </div>
+
+                <button type="submit" class="btn-primary" style="margin-top: 18px;">
+                    Complete Student Registration →
+                </button>
+
+            </form>
+
+            <p class="auth-switch">
+                Already registered?
+                <a href="{{ url_for('login') }}">Sign in</a>
+            </p>
+
+            <p class="auth-note">
+                By creating an account, you agree to follow the University Code of Conduct.
+            </p>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

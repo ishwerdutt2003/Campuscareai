@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Public Campus Resolution Transparency Wall | CampusCare AI{% endblock %}
+{% block page_heading %}Public Resolution Transparency Wall{% endblock %}
+
+{% block content %}
+
+<div class="transparency-wall-hero" style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); color: #ffffff; border-radius: 14px; padding: 32px 28px; margin-bottom: 28px; box-shadow: 0 10px 25px rgba(37,99,235,0.15);">
+    <div style="max-width: 800px;">
+        <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; display: inline-block; margin-bottom: 12px;">
+            🏛️ NAAC Criteria 6 & 7 Institutional Transparency
+        </span>
+        <h1 style="font-size: 28px; font-weight: 800; margin: 0 0 10px; line-height: 1.2;">
+            Campus Resolution Transparency Wall
+        </h1>
+        <p style="font-size: 14px; opacity: 0.92; line-height: 1.6; margin: 0;">
+            A real-time, public audit feed of campus maintenance, facility repairs, and verified resolution proofs across Shri Vishwakarma Skill University.
+        </p>
+    </div>
+
+    <!-- Live Performance Stats Bar -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-top: 26px;">
+        <div style="background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 14px;">
+            <span style="font-size: 11px; opacity: 0.85; text-transform: uppercase; font-weight: 700;">Verified Repairs</span>
+            <h2 style="font-size: 26px; font-weight: 800; margin: 4px 0 0;">{{ total_resolved }}</h2>
+        </div>
+
+        <div style="background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 14px;">
+            <span style="font-size: 11px; opacity: 0.85; text-transform: uppercase; font-weight: 700;">Student Satisfaction</span>
+            <h2 style="font-size: 26px; font-weight: 800; margin: 4px 0 0; color: #fde047;">★ {{ avg_rating }}/5</h2>
+        </div>
+
+        <div style="background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 14px;">
+            <span style="font-size: 11px; opacity: 0.85; text-transform: uppercase; font-weight: 700;">Maintenance Expended</span>
+            <h2 style="font-size: 26px; font-weight: 800; margin: 4px 0 0;">₹{{ total_invested }}</h2>
+        </div>
+
+        <div style="background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 14px;">
+            <span style="font-size: 11px; opacity: 0.85; text-transform: uppercase; font-weight: 700;">Audit Compliance</span>
+            <h2 style="font-size: 26px; font-weight: 800; margin: 4px 0 0; color: #86efac;">100% UGC</h2>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="panel" style="margin-bottom: 24px; padding: 16px 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div style="font-size: 14px; font-weight: 700; color: #1e293b;">
+            Live Resolved Feed ({{ complaints|length }} Case Studies)
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <input type="text" id="wallSearch" placeholder="Search by issue or location..." class="form-control" style="width: 250px; font-size: 12px; height: 36px;" oninput="filterWall()">
+        </div>
+    </div>
+</div>
+
+<!-- Wall Grid -->
+<div id="wallCardsGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px;">
+    {% for c in complaints %}
+    <div class="wall-card panel" style="margin-bottom: 0; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.2s, box-shadow 0.2s;" data-title="{{ c['title']|lower }}" data-cat="{{ c['category']|lower }}" data-loc="{{ (c['location'] or '')|lower }}">
+        
+        <div>
+            <!-- Card Header -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                <div>
+                    <span class="category-tag" style="font-size: 11px; font-weight: 700;">{{ c['category'] }}</span>
+                    <span style="font-family: monospace; font-size: 11px; color: #64748b; margin-left: 6px;">{{ c['complaint_id'] or 'CMP-' ~ c['id'] }}</span>
+                </div>
+                <span class="status-badge status-resolved" style="font-size: 11px; padding: 3px 8px;">
+                    ✓ {{ c['status'] }}
+                </span>
+            </div>
+
+            <h3 style="font-size: 16px; font-weight: 700; color: #0f172a; margin: 0 0 8px; line-height: 1.3;">
+                {{ c['title'] }}
+            </h3>
+
+            <p style="font-size: 12.5px; color: #475569; margin: 0 0 12px; line-height: 1.5;">
+                {{ c['description'] }}
+            </p>
+
+            {% if c['location'] %}
+            <div style="font-size: 11.5px; color: #64748b; margin-bottom: 10px;">
+                📍 <strong>Location:</strong> {{ c['location'] }}
+            </div>
+            {% endif %}
+
+            <!-- Before & After Comparison -->
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-bottom: 12px;">
+                <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #64748b; display: block; margin-bottom: 6px;">
+                    📸 Visual Verification Proof
+                </span>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div style="text-align: center; background: #ffffff; padding: 6px; border-radius: 6px; border: 1px solid #edf2f7;">
+                        <span style="font-size: 9.5px; font-weight: 700; color: #64748b; display: block; margin-bottom: 4px;">BEFORE</span>
+                        {% if c['attachment'] %}
+                        <a href="{{ url_for('static', filename='uploads/' ~ c['attachment']) }}" target="_blank">
+                            <img src="{{ url_for('static', filename='uploads/' ~ c['attachment']) }}" style="height: 70px; width: 100%; object-fit: cover; border-radius: 4px;">
+                        </a>
+                        {% else %}
+                        <div style="height: 70px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #94a3b8;">
+                            Reported on-site
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div style="text-align: center; background: #f0fdf4; padding: 6px; border-radius: 6px; border: 1px solid #bbf7d0;">
+                        <span style="font-size: 9.5px; font-weight: 700; color: #166534; display: block; margin-bottom: 4px;">AFTER (RESOLVED)</span>
+                        {% if c['resolution_proof'] %}
+                        <a href="{{ url_for('static', filename='uploads/' ~ c['resolution_proof']) }}" target="_blank">
+                            <img src="{{ url_for('static', filename='uploads/' ~ c['resolution_proof']) }}" style="height: 70px; width: 100%; object-fit: cover; border-radius: 4px;">
+                        </a>
+                        {% else %}
+                        <div style="height: 70px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #166534;">
+                            ✓ Work Inspected
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Official Administration Resolution Remark -->
+            {% if c['admin_response'] %}
+            <div style="background: #eff6ff; border-left: 3px solid #3b82f6; padding: 8px 12px; border-radius: 0 6px 6px 0; margin-bottom: 12px; font-size: 11.5px; color: #1e3a8a;">
+                <strong>University Maintenance Team:</strong> {{ c['admin_response'] }}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Card Footer -->
+        <div style="border-top: 1px solid #f1f5f9; padding-top: 10px; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #64748b;">
+            <div>
+                {% if c['rating'] %}
+                <span style="color: #f59e0b; font-weight: 700;">
+                    {% for _ in range(c['rating']) %}★{% endfor %} ({{ c['rating'] }}/5)
+                </span>
+                {% else %}
+                <span style="color: #059669; font-weight: 600;">✓ Verified</span>
+                {% endif %}
+                <span style="margin-left: 6px; color: #94a3b8;">· {{ c['updated_at'][:10] if c['updated_at'] else '' }}</span>
+            </div>
+            <span style="background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 10px;">
+                🎓 {{ c['student_dept'] or 'Student' }}
+            </span>
+        </div>
+
+    </div>
+    {% else %}
+    <div class="empty-state" style="grid-column: 1 / -1;">
+        <div class="empty-icon">🏛️</div>
+        <h3>No public resolutions published yet</h3>
+        <p>Resolved cases will appear on this transparency wall once marked by administrators.</p>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+function filterWall() {
+    const q = document.getElementById("wallSearch").value.toLowerCase();
+    const cards = document.querySelectorAll(".wall-card");
+    cards.forEach(card => {
+        const title = card.getAttribute("data-title") || "";
+        const cat = card.getAttribute("data-cat") || "";
+        const loc = card.getAttribute("data-loc") || "";
+        if (title.includes(q) || cat.includes(q) || loc.includes(q)) {
+            card.style.display = "flex";
+        } else {
+            card.style.display = "none";
+        }
+    });
+}
+</script>
+
+{% endblock %}

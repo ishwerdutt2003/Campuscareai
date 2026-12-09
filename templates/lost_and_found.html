@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Campus Lost & Found Hub | CampusCare AI{% endblock %}
+{% block page_heading %}Campus Lost & Found Network{% endblock %}
+
+{% block content %}
+
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 24px; align-items: flex-start;">
+
+    <!-- Left: Report Form -->
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h3>Report Lost / Found Item 🔍</h3>
+                <p>Help fellow students recover misplaced belongings across campus.</p>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('lost_and_found') }}">
+            <div class="form-group" style="margin-bottom: 14px;">
+                <label style="font-weight: 700; font-size: 12px;">Notice Type *</label>
+                <div style="display: flex; gap: 15px; margin-top: 4px;">
+                    <label style="font-size: 13px; cursor: pointer; color: #166534; font-weight: 700;">
+                        <input type="radio" name="type" value="Found" checked> 🟢 I Found an Item
+                    </label>
+                    <label style="font-size: 13px; cursor: pointer; color: #b91c1c; font-weight: 700;">
+                        <input type="radio" name="type" value="Lost"> 🔴 I Lost an Item
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 14px;">
+                <label for="item_name" style="font-weight: 700; font-size: 12px;">Item Name / Model *</label>
+                <input type="text" id="item_name" name="item_name" placeholder="e.g. Casio Calculator, Blue Water Bottle" class="form-control" required maxlength="100">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 14px;">
+                <label for="category" style="font-weight: 700; font-size: 12px;">Category *</label>
+                <select id="category" name="category" class="form-control" required style="background: #fff;">
+                    <option value="Electronics" selected>Electronics (Charger, Earphones, Calculator)</option>
+                    <option value="ID Card & Documents">ID Card & Official Documents</option>
+                    <option value="Keys & Wallets">Keys, Wallets & Money</option>
+                    <option value="Books & Stationery">Books, Notes & Lab Manuals</option>
+                    <option value="Personal Belongings">Watches, Bottles, Umbrellas, Jackets</option>
+                    <option value="Other">Other Items</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 14px;">
+                <label for="location" style="font-weight: 700; font-size: 12px;">Campus Spot / Location *</label>
+                <input type="text" id="location" name="location" placeholder="e.g. Academic Block A - Room 204 bench 3" class="form-control" required maxlength="120">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 14px;">
+                <label for="description" style="font-weight: 700; font-size: 12px;">Identifying Details / Marks</label>
+                <textarea id="description" name="description" placeholder="Color, brand, unique stickers, or exact time found..." rows="3" class="form-control" maxlength="300"></textarea>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label for="contact_phone" style="font-weight: 700; font-size: 12px;">Contact Phone / WhatsApp *</label>
+                <input type="tel" id="contact_phone" name="contact_phone" placeholder="e.g. +91 98765 43210" class="form-control" required>
+            </div>
+
+            <button type="submit" class="btn-primary" style="font-weight: 700; font-size: 13px;">
+                Post Item to Campus Notice Hub →
+            </button>
+        </form>
+    </div>
+
+    <!-- Right: Feed & Search -->
+    <div>
+        <!-- Stats & Filter Bar -->
+        <div class="panel" style="padding: 16px 20px; margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                <div style="display: flex; gap: 8px;">
+                    <a href="{{ url_for('lost_and_found') }}" class="btn-outline" style="font-size: 11.5px; padding: 4px 10px; {% if not filter_type %}background: #eff6ff; border-color: #3b82f6; color: #1d4ed8; font-weight: 700;{% endif %}">
+                        All Items ({{ items|length }})
+                    </a>
+                    <a href="{{ url_for('lost_and_found', type='Found') }}" class="btn-outline" style="font-size: 11.5px; padding: 4px 10px; {% if filter_type == 'Found' %}background: #f0fdf4; border-color: #22c55e; color: #15803d; font-weight: 700;{% endif %}">
+                        🟢 Found Items
+                    </a>
+                    <a href="{{ url_for('lost_and_found', type='Lost') }}" class="btn-outline" style="font-size: 11.5px; padding: 4px 10px; {% if filter_type == 'Lost' %}background: #fef2f2; border-color: #ef4444; color: #b91c1c; font-weight: 700;{% endif %}">
+                        🔴 Lost Items
+                    </a>
+                </div>
+
+                <form method="GET" action="{{ url_for('lost_and_found') }}" style="margin: 0; display: flex; gap: 6px;">
+                    {% if filter_type %}<input type="hidden" name="type" value="{{ filter_type }}">{% endif %}
+                    <input type="text" name="search" value="{{ search or '' }}" placeholder="Search items or spots..." class="form-control" style="font-size: 11.5px; height: 32px; width: 180px;">
+                    <button type="submit" class="btn-primary" style="margin-top: 0; width: auto; font-size: 11px; padding: 4px 10px; min-height: 32px;">Search</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Items Cards Grid -->
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+            {% for item in items %}
+            <div class="panel" style="margin-bottom: 0; padding: 18px; border-left: 4px solid {% if item['type'] == 'Found' %}#22c55e{% else %}#ef4444{% endif %};">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                    <div>
+                        <span style="font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 4px; background: {% if item['type'] == 'Found' %}#f0fdf4; color: #166534; border: 1px solid #bbf7d0;{% else %}#fef2f2; color: #991b1b; border: 1px solid #fecaca;{% endif %};">
+                            {{ item['type']|upper }}
+                        </span>
+                        <span class="category-tag" style="font-size: 10.5px; margin-left: 6px;">{{ item['category'] }}</span>
+                        <h4 style="margin: 6px 0 2px; font-size: 15px; color: #0f172a; font-weight: 700;">{{ item['item_name'] }}</h4>
+                    </div>
+
+                    <div>
+                        {% if item['status'] == 'Open' %}
+                        <span style="font-size: 11px; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 3px 8px; border-radius: 12px;">
+                            Active
+                        </span>
+                        {% else %}
+                        <span style="font-size: 11px; font-weight: 700; color: #15803d; background: #dcfce7; border: 1px solid #86efac; padding: 3px 8px; border-radius: 12px;">
+                            ✓ Claimed / Returned
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <p style="font-size: 12.5px; color: #475569; margin: 8px 0; line-height: 1.5;">
+                    {{ item['description'] or 'No extra description provided.' }}
+                </p>
+
+                <div style="font-size: 11.5px; color: #64748b; display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px;">
+                    <span>📍 <strong>Location:</strong> {{ item['location'] }}</span>
+                    <span>🕒 <strong>Reported:</strong> {{ item['created_at'][:16] }}</span>
+                    <span>👤 <strong>By:</strong> {{ item['reporter_name'] }}</span>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 10px; flex-wrap: wrap; gap: 8px;">
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <a href="tel:{{ item['contact_phone'] }}" style="font-size: 11px; font-weight: 700; color: #2563eb; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
+                            📞 Call {{ item['contact_phone'] }}
+                        </a>
+                        <a href="https://api.whatsapp.com/send?phone=91{{ item['contact_phone']|replace(' ', '')|replace('+', '') }}&text=Hello,%20I%20am%20contacting%20regarding%20the%20CampusCare%20Lost%20Found%20item:%20{{ item['item_name'] }}" target="_blank" style="font-size: 11px; font-weight: 700; color: #166534; background: #dcfce7; padding: 2px 8px; border-radius: 4px; text-decoration: none;">
+                            💬 WhatsApp
+                        </a>
+                    </div>
+
+                    {% if item['status'] == 'Open' %}
+                    <form method="POST" action="{{ url_for('claim_lost_item', item_id=item['id']) }}" style="margin: 0;">
+                        <input type="hidden" name="claim_note" value="Claimed by verified student">
+                        <button type="submit" class="btn-outline" style="font-size: 10.5px; padding: 3px 10px; color: #059669; border-color: #86efac; background: #f0fdf4;">
+                            ✓ Mark as Claimed / Returned
+                        </button>
+                    </form>
+                    {% else %}
+                    <span style="font-size: 10.5px; color: #64748b; font-style: italic;">
+                        {{ item['claimed_by'] or 'Claimed' }}
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="panel empty-state">
+                <div class="empty-icon">🔍</div>
+                <h3>No lost or found items reported</h3>
+                <p>Misplaced something or found an item on campus? Report it above!</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

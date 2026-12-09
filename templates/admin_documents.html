@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Student Document Clearance | CampusCare AI
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const cards = document.querySelectorAll("#docStatsGrid .stat-card-clickable");
+    const rows = document.querySelectorAll(".admin-doc-row");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let activeFilter = urlParams.get("status") || "all";
+
+    function applyDocFilter(filterVal) {
+        activeFilter = filterVal;
+        cards.forEach(function (c) {
+            if (c.getAttribute("data-doc-filter") === activeFilter) {
+                c.classList.add("active-filter");
+            } else {
+                c.classList.remove("active-filter");
+            }
+        });
+
+        rows.forEach(function (r) {
+            const rowStatus = r.getAttribute("data-status");
+            if (activeFilter === "all") {
+                r.style.display = "";
+            } else if (activeFilter === "pending") {
+                if (rowStatus.includes("Pending") || rowStatus.includes("Awaiting")) {
+                    r.style.display = "";
+                } else {
+                    r.style.display = "none";
+                }
+            } else if (activeFilter === "cleared") {
+                if (rowStatus.includes("Approved") || rowStatus.includes("Issued")) {
+                    r.style.display = "";
+                } else {
+                    r.style.display = "none";
+                }
+            }
+        });
+    }
+
+    cards.forEach(function (c) {
+        c.addEventListener("click", function () {
+            const f = c.getAttribute("data-doc-filter");
+            applyDocFilter(f);
+        });
+    });
+
+    applyDocFilter(activeFilter);
+});
+</script>
+
+{% endblock %}
+{% block page_heading %}Student Document & Bonafide Clearance Hub
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const cards = document.querySelectorAll("#docStatsGrid .stat-card-clickable");
+    const rows = document.querySelectorAll(".admin-doc-row");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let activeFilter = urlParams.get("status") || "all";
+
+    function applyDocFilter(filterVal) {
+        activeFilter = filterVal;
+        cards.forEach(function (c) {
+            if (c.getAttribute("data-doc-filter") === activeFilter) {
+                c.classList.add("active-filter");
+            } else {
+                c.classList.remove("active-filter");
+            }
+        });
+
+        rows.forEach(function (r) {
+            const rowStatus = r.getAttribute("data-status");
+            if (activeFilter === "all") {
+                r.style.display = "";
+            } else if (activeFilter === "pending") {
+                if (rowStatus.includes("Pending") || rowStatus.includes("Awaiting")) {
+                    r.style.display = "";
+                } else {
+                    r.style.display = "none";
+                }
+            } else if (activeFilter === "cleared") {
+                if (rowStatus.includes("Approved") || rowStatus.includes("Issued")) {
+                    r.style.display = "";
+                } else {
+                    r.style.display = "none";
+                }
+            }
+        });
+    }
+
+    cards.forEach(function (c) {
+        c.addEventListener("click", function () {
+            const f = c.getAttribute("data-doc-filter");
+            applyDocFilter(f);
+        });
+    });
+
+    applyDocFilter(activeFilter);
+});
+</script>
+
+{% endblock %}
+
+{% block content %}
+
+{% if doc_kpi %}
+<div class="stats-grid" id="docStatsGrid" style="margin-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+    <div class="stat-card stat-card-clickable theme-pending" data-doc-filter="pending" tabindex="0" role="button" aria-label="Filter Pending Documents" style="border-left: 4px solid #f59e0b; background: #ffffff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+            <div class="stat-icon" style="font-size: 24px; width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #fffbeb;">⏳</div>
+            <div class="stat-info">
+                <p style="margin: 0; font-size: 12px; color: #64748b; font-weight: 600;">{{ doc_kpi.pending_label }}</p>
+                <h2 style="margin: 2px 0 0; font-size: 24px; color: #b45309; font-weight: 800;">{{ doc_kpi.pending_count }}</h2>
+                <div class="click-hint" style="color: #b45309; font-size: 11px; font-weight: 700; margin-top: 4px;">Click to filter pending &rarr;</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="stat-card stat-card-clickable theme-resolved" data-doc-filter="cleared" tabindex="0" role="button" aria-label="Filter Cleared Documents" style="border-left: 4px solid #10b981; background: #ffffff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+            <div class="stat-icon" style="font-size: 24px; width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #ecfdf5;">✅</div>
+            <div class="stat-info">
+                <p style="margin: 0; font-size: 12px; color: #64748b; font-weight: 600;">Cleared / Completed Today</p>
+                <h2 style="margin: 2px 0 0; font-size: 24px; color: #059669; font-weight: 800;">{{ doc_kpi.completed_today }}</h2>
+                <div class="click-hint" style="color: #059669; font-size: 11px; font-weight: 700; margin-top: 4px;">Click to filter cleared &rarr;</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="stat-card stat-card-clickable theme-all active-filter" data-doc-filter="all" tabindex="0" role="button" aria-label="Show All Documents" style="border-left: 4px solid #3b82f6; background: #ffffff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+            <div class="stat-icon" style="font-size: 24px; width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #eff6ff;">📜</div>
+            <div class="stat-info">
+                <p style="margin: 0; font-size: 12px; color: #64748b; font-weight: 600;">Total Official Issued</p>
+                <h2 style="margin: 2px 0 0; font-size: 24px; color: #1d4ed8; font-weight: 800;">{{ doc_kpi.total_issued }}</h2>
+                <div class="click-hint" style="color: #1d4ed8; font-size: 11px; font-weight: 700; margin-top: 4px;">Click to show all &rarr;</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            {% if session.get('role') == 'hod' %}
+            <h3>Department Document Clearance (HOD Stage 1 Verification) 👨‍🏫</h3>
+            <p>Verify that the student belongs to your department with satisfactory attendance before forwarding to Dean.</p>
+            {% elif session.get('role') == 'dean' %}
+            <h3>Institutional Letterhead Issuance (Dean Stage 2 Final Approval) 🏛️</h3>
+            <p>Grant final approval and generate official digitally-signed University letterhead certificates with institutional seal.</p>
+            {% else %}
+            <h3>Student Document Clearance Tracking (Central Administration) 📋</h3>
+            <p>Institutional oversight: Student applications are verified by Department HOD and signed by Dean.</p>
+            {% endif %}
+        </div>
+        <div>
+            <span style="font-size: 11.5px; font-weight: 800; padding: 4px 12px; border-radius: 20px; background: {% if session.get('role') == 'hod' %}#eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;{% elif session.get('role') == 'dean' %}#f0fdf4; color: #15803d; border: 1px solid #86efac;{% else %}#f8fafc; color: #475569; border: 1px solid #cbd5e1;{% endif %};">
+                Active Role: {{ session.get('role')|upper }}
+            </span>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ref / Student Profile</th>
+                    <th>Document Requisition</th>
+                    <th>Clearance Stage</th>
+                    <th>Supporting Proof</th>
+                    <th>Administrative Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in requests %}
+                <tr class="admin-doc-row" data-status="{{ req['status'] }}" data-student="{{ req['student_name']|lower }} {{ req['roll_no']|lower }} {{ req['doc_type']|lower }}">
+                    <td>
+                        <strong style="color: #1e3a8a;">#DOC-{{ req['id'] }}</strong>
+                        <div class="student-profile-badge" style="margin-top: 4px; padding: 6px 8px; font-size: 11px;">
+                            <strong>👤 {{ req['student_name'] }}</strong><br>
+                            <span>Roll: <strong>{{ req['roll_no'] or 'N/A' }}</strong></span><br>
+                            <span>{{ req['department'] }}</span><br>
+                            <span>{{ req['course'] }} ({{ req['semester'] }})</span>
+                        </div>
+                    </td>
+
+                    <td>
+                        <span class="category-tag" style="font-size: 11px;">{{ req['doc_type'] }}</span>
+                        <p style="font-size: 12px; color: #334155; margin: 6px 0 0; line-height: 1.4;">
+                            <strong>Purpose:</strong> {{ req['purpose'] }}
+                        </p>
+                        <small style="color: #64748b; font-size: 10px;">Applied on: {{ req['created_at'] }}</small>
+                    </td>
+
+                    <td>
+                        {% if req['status'] == 'Approved & Issued' %}
+                        <span class="status-badge status-resolved" style="font-size: 11px;">✓ Issued</span>
+                        <div style="font-size: 10px; font-family: monospace; color: #059669; font-weight: 700; margin-top: 4px;">
+                            {{ req['certificate_no'] }}
+                        </div>
+                        <small style="color: #64748b; display: block;">Dean: {{ req['dean_approved_by'] or 'Dean' }}</small>
+                        {% elif req['status'] == 'HOD Approved / Pending Dean' %}
+                        <span class="status-badge status-progress" style="font-size: 11px;">⚡ Step 1: HOD Approved</span>
+                        <small style="color: #64748b; display: block; margin-top: 3px;">By: {{ req['hod_approved_by'] or 'HOD' }}</small>
+                        {% elif req['status'] == 'Rejected' %}
+                        <span class="status-badge status-rejected" style="font-size: 11px;">✕ Rejected</span>
+                        {% else %}
+                        <span class="status-badge status-pending" style="font-size: 11px;">⏳ Awaiting HOD</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if req['supporting_doc'] %}
+                        <a href="{{ url_for('static', filename='uploads/' ~ req['supporting_doc']) }}" target="_blank" class="evidence-thumbnail-link">
+                            📎 View Attachment
+                        </a>
+                        {% else %}
+                        <span style="color: #94a3b8; font-size: 11px;">None</span>
+                        {% endif %}
+                    </td>
+
+                    <td style="min-width: 240px;">
+                        {% if req['status'] == 'Approved & Issued' %}
+                        <a href="{{ url_for('view_certificate', req_id=req['id']) }}" target="_blank" class="btn-primary" style="margin-top: 0; width: auto; font-size: 11px; padding: 6px 12px; background: #059669; border-color: #059669;">
+                            📜 View Issued Certificate →
+                        </a>
+                        {% elif session.get('role') == 'hod' %}
+                            {% if req['status'] == 'Pending HOD' %}
+                            <form method="POST" action="{{ url_for('admin_documents') }}" style="display: flex; flex-direction: column; gap: 6px;">
+                                <input type="hidden" name="req_id" value="{{ req['id'] }}">
+                                <input type="text" name="remarks" placeholder="HOD verification note (e.g. 85% attendance, verified)..." class="form-control" style="font-size: 11px; height: 32px;" required>
+                                <div style="display: flex; gap: 6px;">
+                                    <button type="submit" name="action" value="hod_approve" class="btn-primary" style="margin-top: 0; width: auto; font-size: 10.5px; padding: 5px 12px; background: #2563eb; border-color: #2563eb;">
+                                        ✓ HOD Verify & Forward to Dean
+                                    </button>
+                                    <button type="submit" name="action" value="reject" class="btn-outline" style="margin-top: 0; width: auto; font-size: 10.5px; padding: 5px 10px; color: #b91c1c; border-color: #fca5a5;">
+                                        ✕ Reject
+                                    </button>
+                                </div>
+                            </form>
+                            {% else %}
+                            <span style="font-size: 11px; color: #059669; font-weight: 700;">✓ Verified by HOD & Forwarded to Dean</span>
+                            {% endif %}
+                        {% elif session.get('role') == 'dean' %}
+                            {% if req['status'] == 'HOD Approved / Pending Dean' %}
+                            <form method="POST" action="{{ url_for('admin_documents') }}" style="display: flex; flex-direction: column; gap: 6px;">
+                                <input type="hidden" name="req_id" value="{{ req['id'] }}">
+                                <input type="text" name="remarks" placeholder="Dean approval note (e.g. Approved under seal)..." class="form-control" style="font-size: 11px; height: 32px;" required>
+                                <div style="display: flex; gap: 6px;">
+                                    <button type="submit" name="action" value="dean_approve" class="btn-primary" style="margin-top: 0; width: auto; font-size: 10.5px; padding: 5px 12px; background: #059669; border-color: #059669;">
+                                        🏛️ Dean Approve & Issue Letterhead
+                                    </button>
+                                    <button type="submit" name="action" value="reject" class="btn-outline" style="margin-top: 0; width: auto; font-size: 10.5px; padding: 5px 10px; color: #b91c1c; border-color: #fca5a5;">
+                                        ✕ Reject
+                                    </button>
+                                </div>
+                            </form>
+                            {% else %}
+                            <span style="font-size: 11px; color: #64748b; font-weight: 600;">Awaiting HOD Academic Verification</span>
+                            {% endif %}
+                        {% else %}
+                            <!-- Central Admin Oversight (Read-Only Status) -->
+                            {% if req['status'] == 'Pending HOD' %}
+                            <div style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;">
+                                ⏳ Stage 1: Waiting for HOD Academic Verification
+                            </div>
+                            {% elif req['status'] == 'HOD Approved / Pending Dean' %}
+                            <div style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;">
+                                ⏳ Stage 2: Forwarded to Dean for University Seal
+                            </div>
+                            {% elif req['status'] == 'Rejected' %}
+                            <span style="color: #b91c1c; font-weight: 700; font-size: 11px;">✕ Application Rejected</span>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="empty-state">
+                        <div class="empty-icon">📜</div>
+                        <h3>No document requests pending</h3>
+                        <p>Student certificate applications will appear here for verification.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const cards = document.querySelectorAll("#docStatsGrid .stat-card-clickable");
+    const rows = document.querySelectorAll(".admin-doc-row");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let activeFilter = urlParams.get("status") || "all";
+
+    function applyDocFilter(filterVal) {
+        activeFilter = filterVal;
+        cards.forEach(function (c) {
+            if (c.getAttribute("data-doc-filter") === activeFilter) {
+                c.classList.add("active-filter");
+            } else {
+                c.classList.remove("active-filter");
+            }
+        });
+
+        rows.forEach(function (r) {
+            const rowStatus = r.getAttribute("data-status");
+            if (activeFilter === "all") {
+                r.style.display = "";
+            } else if (activeFilter === "pending") {
+                if (rowStatus.includes("Pending") || rowStatus.includes("Awaiting")) {
+                    r.style.display = "";
+                } else {
+                    r.style.display = "none";
+                }
+            } else if (activeFilter === "cleared") {
+                if (rowStatus.includes("Approved") || rowStatus.includes("Issued")) {
+                    r.style.display = "";
+                } else {
+                    r.style.display = "none";
+                }
+            }
+        });
+    }
+
+    cards.forEach(function (c) {
+        c.addEventListener("click", function () {
+            const f = c.getAttribute("data-doc-filter");
+            applyDocFilter(f);
+        });
+    });
+
+    applyDocFilter(activeFilter);
+});
+</script>
+
+{% endblock %}

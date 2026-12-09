@@ -1,0 +1,508 @@
+{% extends "base.html" %}
+
+{% block title %}Submit Complaint | CampusCare AI{% endblock %}
+{% block page_heading %}Submit a Complaint{% endblock %}
+
+{% block content %}
+
+<h1 class="page-title">Report a Campus Issue</h1>
+
+<p class="page-description">
+    Describe your problem clearly. Our AI system will categorize the issue, estimate urgency & resolution SLA, and notify authorities.
+</p>
+
+<div class="form-card">
+
+    <div class="form-intro">
+        <h3>Complaint Details</h3>
+        <p>
+            Fill in the information below to register your complaint with the university.
+        </p>
+    </div>
+
+    {% if prefill_location %}
+    <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px;">
+        <span style="font-size: 24px;">📍</span>
+        <div>
+            <strong style="color: #065f46; font-size: 13px;">Scanned Official Campus Spot: {{ prefill_location }}</strong>
+            <p style="margin: 2px 0 0; color: #047857; font-size: 12px;">Location and department have been pre-filled from your campus QR scan.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- AI Real-Time Duplicate Notice Box -->
+    <div id="duplicateNoticeBox" style="display: none; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 16px; margin-bottom: 22px;">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+            <span style="font-size: 20px;">💡</span>
+            <strong style="color: #b45309; font-size: 13px;">Similar Active Campus Issue Found!</strong>
+        </div>
+        <p style="margin: 0 0 10px 0; color: #92400e; font-size: 12px;" id="duplicateNoticeText">
+            Another student recently reported this issue in the same area. You can upvote it to avoid duplicate tickets and automatically receive resolution alerts!
+        </p>
+        <div id="duplicateIssueItem" style="background: #ffffff; border: 1px solid #fef3c7; border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <strong id="dupTitle" style="color: #1e293b; font-size: 13px;"></strong>
+                <div id="dupMeta" style="color: #64748b; font-size: 11px;"></div>
+            </div>
+            <button type="button" class="btn-tracker" id="btnUpvoteNow" onclick="upvoteFoundIssue()" style="background: #f59e0b; color: #ffffff; border: none; padding: 6px 14px;">
+                🔥 Upvote Existing Issue (+1)
+            </button>
+        </div>
+    </div>
+
+    <form method="POST"
+          action="{{ url_for('submit_complaint') }}"
+          id="complaintForm"
+          enctype="multipart/form-data">
+
+        <div class="form-grid">
+
+            <div class="form-group full-width">
+                <label for="title">Complaint Title *</label>
+
+                <input
+                    type="text"
+                    class="form-control"
+                    id="title"
+                    name="title"
+                    placeholder="Example: Wi-Fi router not working in hostel"
+                    maxlength="150"
+                    required
+                >
+
+                <small class="form-help">
+                    Write a short and clear title for your issue.
+                </small>
+            </div>
+
+            <div class="form-group full-width">
+                <div class="description-header-row">
+                    <label for="description" style="margin: 0;">Describe Your Problem *</label>
+
+                    <!-- Voice Typing (Speech-to-Text) Button -->
+                    <div class="voice-assistant-toolbar">
+                        <select id="voiceLangSelect" class="voice-lang-select" title="Select Voice Language">
+                            <option value="en-IN">🇬🇧 English (India)</option>
+                            <option value="hi-IN">🇮🇳 Hindi (हिंदी)</option>
+                        </select>
+                        <button type="button" class="btn-voice" id="voiceBtn" onclick="toggleVoiceTyping()">
+                            <span id="voiceIcon">🎙️</span>
+                            <span id="voiceBtnText">Voice Complaint (बोलें)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="voiceStatusBanner" class="voice-status-banner" style="display: none;">
+                    <span class="pulsating-dot"></span>
+                    <span id="voiceStatusText">Listening... Please speak into your microphone...</span>
+                </div>
+
+                <textarea
+                    class="form-control"
+                    id="description"
+                    name="description"
+                    placeholder="Explain what happened, where the issue occurred, and how it affects you... (or click the microphone button above to speak in Hindi or English)"
+                    maxlength="5000"
+                    minlength="10"
+                    required
+                ></textarea>
+
+                <small class="form-help">
+                    <span id="characterCount">0</span>/5000 characters.
+                    Do not include passwords or unnecessary personal details.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="location">Campus Location / Spot *</label>
+
+                <input
+                    type="text"
+                    class="form-control"
+                    id="location"
+                    name="location"
+                    value="{{ prefill_location or '' }}"
+                    placeholder="e.g. Hostel Block A 2nd Floor, Lab 301, Library"
+                    maxlength="150"
+                    oninput="checkDuplicateComplaints()"
+                >
+
+                <small class="form-help">
+                    Specify exact room, lab or building area for swift resolution.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="category">Complaint Category *</label>
+
+                <select
+                    class="form-control"
+                    id="category"
+                    name="category"
+                    onchange="checkDuplicateComplaints()"
+                    required
+                >
+                    <option value="Auto Detect" {% if not prefill_category %}selected{% endif %}>✨ AI Auto Detect</option>
+
+                    {% for category in categories %}
+                    <option value="{{ category }}" {% if prefill_category == category %}selected{% endif %}>
+                        {{ category }}
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <small class="form-help">
+                    Choose AI Auto Detect or select a category yourself.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="priority">Priority *</label>
+
+                <select
+                    class="form-control"
+                    id="priority"
+                    name="priority"
+                    required
+                >
+                    {% for priority in priorities %}
+                    <option
+                        value="{{ priority }}"
+                        {% if priority == 'Medium' %}selected{% endif %}
+                    >
+                        {{ priority }}
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <small class="form-help">
+                    Select priority according to the seriousness of the issue.
+                </small>
+            </div>
+
+            <!-- Image / Evidence Upload Section -->
+            <div class="form-group full-width">
+                <label for="evidence">
+                    📸 Attach Photo / Evidence <small style="font-weight: normal; color: var(--muted);">(Optional - JPG, PNG, PDF max 10MB)</small>
+                </label>
+
+                <div class="file-upload-box" id="fileUploadBox">
+                    <input
+                        type="file"
+                        id="evidence"
+                        name="evidence"
+                        accept="image/*,.pdf"
+                        class="file-upload-input"
+                        onchange="previewUploadedFile(this)"
+                    >
+                    <div class="file-upload-content" id="uploadPlaceholder">
+                        <div class="upload-icon">📁</div>
+                        <p><strong>Click to browse</strong> or drag & drop a photo/document here</p>
+                        <small>Helps authorities identify and resolve the issue faster</small>
+                    </div>
+
+                    <!-- Live Image Preview Container -->
+                    <div id="imagePreviewContainer" class="image-preview-container" style="display: none;">
+                        <img id="imagePreview" src="" alt="Evidence Preview" class="preview-thumbnail">
+                        <div class="preview-info">
+                            <span id="previewFilename" class="preview-filename"></span>
+                            <button type="button" class="btn-remove-file" onclick="removeSelectedFile()">✕ Remove</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- AI Smart SLA & Notification Guarantee Callout -->
+        <div class="ai-sla-callout">
+            <div class="ai-callout-icon">🤖</div>
+            <div class="ai-callout-text">
+                <strong>Smart AI & Multi-Channel Alert:</strong>
+                <span>Upon submission, our AI calculates target resolution time (SLA 24-72h) and automatically dispatches confirmation via <strong>In-Portal Alert, SMS, and Email</strong>.</span>
+            </div>
+        </div>
+
+        <!-- Anonymous Whistleblower Mode (UGC & Anti-Ragging Mandate) -->
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px; margin: 18px 0; display: flex; align-items: center; gap: 14px;">
+            <input type="checkbox" id="is_anonymous" name="is_anonymous" value="1" style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--primary);">
+            <div>
+                <label for="is_anonymous" style="margin: 0; cursor: pointer; color: #14234b; font-size: 13px; font-weight: 700;">
+                    🔒 Submit as Anonymous Whistleblower (Anti-Ragging / UGC Compliance)
+                </label>
+                <p style="margin: 3px 0 0; color: #64748b; font-size: 12px;">
+                    Your personal name and email will be hidden and protected from administrative staff. Only grievance details will be visible.
+                </p>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary" id="submitButton">
+                Submit Complaint →
+            </button>
+
+            <a href="{{ url_for('student_dashboard') }}"
+               class="btn-outline">
+                Cancel
+            </a>
+        </div>
+
+    </form>
+
+</div>
+
+<div class="panel" style="margin-top: 22px;">
+    <div class="panel-header">
+        <div>
+            <h3>Before You Submit</h3>
+            <p>Guidelines to ensure your complaint is addressed quickly.</p>
+        </div>
+    </div>
+
+    <div class="tips-grid">
+        <div class="tip-card">
+            <div class="tip-icon">📍</div>
+            <h4>Mention Specific Location</h4>
+            <p>Include room number, lab name, or hostel block clearly.</p>
+        </div>
+
+        <div class="tip-card">
+            <div class="tip-icon">📸</div>
+            <h4>Attach Clear Evidence</h4>
+            <p>A photo of the broken equipment or error message speeds up resolution.</p>
+        </div>
+
+        <div class="tip-card">
+            <div class="tip-icon">📲</div>
+            <h4>Track Status in Real-Time</h4>
+            <p>You will receive status updates & SMS notifications as staff works on it.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- Voice-to-Text (Speech Recognition) ---
+let recognition = null;
+let isRecording = false;
+let baseTextBeforeSpeech = "";
+let accumulatedFinalTranscript = "";
+
+if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = function(event) {
+        let interimTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+            const transcriptPiece = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+                accumulatedFinalTranscript += transcriptPiece + ' ';
+            } else {
+                interimTranscript += transcriptPiece;
+            }
+        }
+        const descArea = document.getElementById("description");
+        if (descArea) {
+            const prefix = baseTextBeforeSpeech ? baseTextBeforeSpeech + " " : "";
+            const currentText = (prefix + accumulatedFinalTranscript + interimTranscript).replace(/\s+/g, " ").trim();
+            descArea.value = currentText;
+            descArea.dispatchEvent(new Event('input', { bubbles: true }));
+            const counter = document.getElementById("characterCount");
+            if (counter) counter.textContent = currentText.length;
+        }
+    };
+
+    recognition.onerror = function(event) {
+        console.error("Speech Recognition Error:", event.error);
+        if (event.error !== "no-speech") {
+            stopVoiceTyping();
+        }
+    };
+
+    recognition.onend = function() {
+        if (isRecording) {
+            // Some browsers pause recognition after silence; if user hasn't stopped, continue seamlessly
+            baseTextBeforeSpeech = (baseTextBeforeSpeech + " " + accumulatedFinalTranscript).replace(/\s+/g, " ").trim();
+            accumulatedFinalTranscript = "";
+            try {
+                recognition.start();
+            } catch(e) {
+                stopVoiceTyping();
+            }
+        }
+    };
+}
+
+function toggleVoiceTyping() {
+    if (!recognition) {
+        alert("Voice recognition is not supported in this browser. Please use Chrome or Edge.");
+        return;
+    }
+
+    if (!isRecording) {
+        startVoiceTyping();
+    } else {
+        stopVoiceTyping();
+    }
+}
+
+function startVoiceTyping() {
+    const descArea = document.getElementById("description");
+    baseTextBeforeSpeech = descArea ? descArea.value.trim() : "";
+    accumulatedFinalTranscript = "";
+
+    const langSelect = document.getElementById("voiceLangSelect");
+    recognition.lang = langSelect ? langSelect.value : 'en-IN';
+    try {
+        recognition.start();
+    } catch(e) {
+        console.log("Recognition start notice:", e);
+    }
+    isRecording = true;
+
+    const btn = document.getElementById("voiceBtn");
+    const icon = document.getElementById("voiceIcon");
+    const text = document.getElementById("voiceBtnText");
+    const banner = document.getElementById("voiceStatusBanner");
+
+    if (btn) btn.classList.add("recording");
+    if (icon) icon.textContent = "⏹️";
+    if (text) text.textContent = "Stop Recording (रोकें)";
+    if (banner) banner.style.display = "flex";
+}
+
+function stopVoiceTyping() {
+    isRecording = false;
+    if (recognition) {
+        try { recognition.stop(); } catch(e) {}
+    }
+
+    const descArea = document.getElementById("description");
+    if (descArea) {
+        const prefix = baseTextBeforeSpeech ? baseTextBeforeSpeech + " " : "";
+        const finalText = (prefix + accumulatedFinalTranscript).replace(/\s+/g, " ").trim();
+        descArea.value = finalText;
+        descArea.dispatchEvent(new Event('input', { bubbles: true }));
+        const counter = document.getElementById("characterCount");
+        if (counter) counter.textContent = finalText.length;
+    }
+
+    const btn = document.getElementById("voiceBtn");
+    const icon = document.getElementById("voiceIcon");
+    const text = document.getElementById("voiceBtnText");
+    const banner = document.getElementById("voiceStatusBanner");
+
+    if (btn) btn.classList.remove("recording");
+    if (icon) icon.textContent = "🎙️";
+    if (text) text.textContent = "Voice Complaint (बोलें)";
+    if (banner) banner.style.display = "none";
+}
+
+// --- Image Upload Preview ---
+function previewUploadedFile(input) {
+    const file = input.files && input.files[0];
+    const previewContainer = document.getElementById("imagePreviewContainer");
+    const placeholder = document.getElementById("uploadPlaceholder");
+    const previewImg = document.getElementById("imagePreview");
+    const filenameLabel = document.getElementById("previewFilename");
+
+    if (file) {
+        filenameLabel.textContent = file.name + " (" + (file.size / 1024).toFixed(1) + " KB)";
+
+        if (file.type.startsWith("image/")) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                previewImg.src = e.target.result;
+                previewImg.style.display = "block";
+            };
+            reader.readAsDataURL(file);
+        } else {
+            previewImg.style.display = "none";
+        }
+
+        placeholder.style.display = "none";
+        previewContainer.style.display = "flex";
+    }
+}
+
+function removeSelectedFile() {
+    const input = document.getElementById("evidence");
+    const previewContainer = document.getElementById("imagePreviewContainer");
+    const placeholder = document.getElementById("uploadPlaceholder");
+    const previewImg = document.getElementById("imagePreview");
+
+    if (input) input.value = "";
+    if (previewImg) previewImg.src = "";
+    if (previewContainer) previewContainer.style.display = "none";
+    if (placeholder) placeholder.style.display = "block";
+}
+// --- AI Real-Time Duplicate Detection & Upvote ---
+let duplicateTimeout = null;
+let currentDuplicateId = null;
+
+function checkDuplicateComplaints() {
+    clearTimeout(duplicateTimeout);
+    duplicateTimeout = setTimeout(function() {
+        const title = (document.getElementById("title") ? document.getElementById("title").value.trim() : "");
+        const category = (document.getElementById("category") ? document.getElementById("category").value : "");
+        const location = (document.getElementById("location") ? document.getElementById("location").value.trim() : "");
+
+        if (title.length < 3 && location.length < 3) {
+            document.getElementById("duplicateNoticeBox").style.display = "none";
+            return;
+        }
+
+        const url = `/api/check-duplicates?title=${encodeURIComponent(title)}&category=${encodeURIComponent(category)}&location=${encodeURIComponent(location)}`;
+        fetch(url)
+            .then(res => res.json())
+            .then(data => {
+                const box = document.getElementById("duplicateNoticeBox");
+                if (data && data.length > 0) {
+                    const top = data[0];
+                    currentDuplicateId = top.id;
+                    document.getElementById("dupTitle").textContent = top.title;
+                    document.getElementById("dupMeta").textContent = `Category: ${top.category} · Location: ${top.location || 'Campus'} · Status: Active (${top.upvotes || 0} Upvotes)`;
+                    box.style.display = "block";
+                } else {
+                    box.style.display = "none";
+                }
+            })
+            .catch(() => {});
+    }, 400);
+}
+
+document.getElementById("title")?.addEventListener("input", checkDuplicateComplaints);
+
+function upvoteFoundIssue() {
+    if (!currentDuplicateId) return;
+    const btn = document.getElementById("btnUpvoteNow");
+    btn.disabled = true;
+    btn.textContent = "Upvoting...";
+
+    fetch(`/complaints/${currentDuplicateId}/upvote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" }
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            btn.textContent = `✓ Upvoted! (${data.upvotes} total)`;
+            btn.style.background = "#10b981";
+            alert(data.message);
+            window.location.href = "{{ url_for('my_complaints') }}";
+        } else {
+            alert(data.message);
+            btn.disabled = false;
+            btn.textContent = "Already Upvoted";
+        }
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.textContent = "Upvote Existing Issue (+1)";
+    });
+}
+</script>
+
+{% endblock %}

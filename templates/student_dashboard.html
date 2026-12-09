@@ -1,0 +1,283 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Student Dashboard | CampusCare AI
+
+</script>
+
+{% endblock %}
+{% block page_heading %}Student Dashboard
+
+
+<script>
+function submitPulse() {
+    const mess = document.querySelector('input[name="pulse_mess"]:checked')?.value || 5;
+    const wifi = document.querySelector('input[name="pulse_wifi"]:checked')?.value || 5;
+    const clean = document.querySelector('input[name="pulse_clean"]:checked')?.value || 5;
+
+    fetch("/api/facility-pulse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mess_food_rating: mess, wifi_rating: wifi, cleanliness_rating: clean })
+    })
+    .then(r => r.json())
+    .then(data => {
+        const msg = document.getElementById("pulseStatusMsg");
+        msg.innerText = "✓ " + (data.message || "Submitted successfully!");
+    });
+}
+</script>
+
+{% endblock %}
+
+{% block content %}
+
+<div class="welcome-banner">
+    <div>
+        <h1>Welcome back, {{ session.get('name', 'Student') }}</h1>
+        <p>
+            Track your complaints, submit new issues, and help make
+            your university campus better.
+        </p>
+    </div>
+
+    <a href="{{ url_for('submit_complaint') }}" class="btn-banner">
+        + Submit Complaint
+    </a>
+</div>
+
+<div class="section-heading">
+    <div>
+        <h3>Your Complaint Overview</h3>
+        <p>Here is the current status of your complaints.</p>
+    </div>
+</div>
+
+<div class="stats-grid">
+
+    <a href="{{ url_for('my_complaints') }}" class="stat-card stat-card-link theme-all" title="Click to view all my complaints">
+        <div class="stat-icon">📋</div>
+        <div class="stat-label">Total Complaints</div>
+        <div class="stat-value">{{ total }}</div>
+        <div class="stat-description">All complaints submitted by you</div>
+        <div class="click-hint" style="color: #2563eb; font-size: 11px; font-weight: 700; margin-top: 8px;">Click to view all &rarr;</div>
+    </a>
+
+    <a href="{{ url_for('my_complaints', status='Pending') }}" class="stat-card stat-card-link theme-pending" title="Click to view pending complaints">
+        <div class="stat-icon orange" style="background: #fffbeb; color: #d97706;">⏳</div>
+        <div class="stat-label">Pending</div>
+        <div class="stat-value" style="color: #b45309;">{{ pending }}</div>
+        <div class="stat-description">Waiting for action</div>
+        <div class="click-hint" style="color: #b45309; font-size: 11px; font-weight: 700; margin-top: 8px;">View pending issues &rarr;</div>
+    </a>
+
+    <a href="{{ url_for('my_complaints', status='In Progress') }}" class="stat-card stat-card-link theme-progress" title="Click to view in progress complaints">
+        <div class="stat-icon" style="background: #f0f9ff; color: #0284c7;">🔄</div>
+        <div class="stat-label">In Progress</div>
+        <div class="stat-value" style="color: #0284c7;">{{ in_progress }}</div>
+        <div class="stat-description">Currently being handled</div>
+        <div class="click-hint" style="color: #0284c7; font-size: 11px; font-weight: 700; margin-top: 8px;">Track progress &rarr;</div>
+    </a>
+
+    <a href="{{ url_for('my_complaints', status='Resolved') }}" class="stat-card stat-card-link theme-resolved" title="Click to view resolved complaints">
+        <div class="stat-icon green" style="background: #ecfdf5; color: #059669;">✅</div>
+        <div class="stat-label">Resolved</div>
+        <div class="stat-value" style="color: #059669;">{{ resolved }}</div>
+        <div class="stat-description">Successfully resolved</div>
+        <div class="click-hint" style="color: #059669; font-size: 11px; font-weight: 700; margin-top: 8px;">View resolved &rarr;</div>
+    </a>
+
+</div>
+
+<div class="section-heading">
+    <div>
+        <h3>Recent Complaints</h3>
+        <p>Review your latest submitted complaints.</p>
+    </div>
+
+    <a href="{{ url_for('my_complaints') }}" class="text-link">
+        View All Complaints
+    </a>
+</div>
+
+<div class="panel">
+
+    {% if complaints %}
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Complaint</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Submitted On</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for complaint in complaints %}
+                <tr>
+                    <td>
+                        <div class="table-title">
+                            {{ complaint['title'] }}
+                        </div>
+                        <div class="table-muted">
+                            Complaint #{{ complaint['id'] }}{% if complaint['complaint_id'] %} &middot; {{ complaint['complaint_id'] }}{% endif %}
+                        </div>
+                        {% if complaint['scheduled_slot'] %}
+                        <div style="margin-top: 3px; font-size: 11px; color: #1e40af; font-weight: 600;">
+                            🗓️ Visit: {{ complaint['scheduled_date'] }} ({{ complaint['scheduled_slot'] }}) &bull; 👷 {{ complaint['assigned_to'] or 'Duty Engineer' }}
+                        </div>
+                        {% endif %}
+                    </td>
+
+                    <td>{{ complaint['category'] }}</td>
+
+                    <td>
+                        <span class="badge priority-{{ complaint['priority']|lower }}">
+                            {{ complaint['priority'] }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <span class="badge status-{{ complaint['status']|lower|replace(' ', '-') }}">
+                            {{ complaint['status'] }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {{ complaint['created_at'][:10] }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% else %}
+
+    <div class="empty-state">
+        <div class="empty-icon"></div>
+        <h3>No complaints yet</h3>
+        <p>
+            You haven't submitted any complaints.
+            Start by reporting your first campus issue.
+        </p>
+
+        <a href="{{ url_for('submit_complaint') }}" class="btn-primary">
+            + Submit Your First Complaint
+        </a>
+    </div>
+
+    {% endif %}
+
+</div>
+
+<div class="section-heading">
+    <div>
+        <h3>Quick Actions</h3>
+        <p>Access frequently used features.</p>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+
+    <div class="panel">
+        <div class="stat-icon">📋</div>
+        <h3>Submit a Complaint</h3>
+        <p class="page-description">
+            Report an academic, hostel, library, infrastructure,
+            transport, or other university issue.
+        </p>
+
+        <a href="{{ url_for('submit_complaint') }}" class="btn-outline">
+            Create Complaint &rarr;
+        </a>
+    </div>
+
+    <div class="panel">
+        <div class="stat-icon green">✅</div>
+        <h3>View Analytics</h3>
+        <p class="page-description">
+            Explore the categories, priorities, and statuses
+            of your submitted complaints.
+        </p>
+
+        <a href="{{ url_for('analytics') }}" class="btn-outline">
+            View Analytics &rarr;
+        </a>
+    </div>
+
+</div>
+
+
+<!-- FEATURE 6: WEEKLY CAMPUS FACILITY PULSE RATING (NPS SURVEY) -->
+<div class="panel" style="margin-top: 24px; background: linear-gradient(135deg, #f8fafc, #eff6ff); border: 1px solid #bfdbfe;">
+    <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+            <h3>Weekly Campus Facility Pulse 🌟</h3>
+            <p>Your honest 30-second weekly rating helps the Vice Chancellor and Registrar improve hostel, mess, and Wi-Fi quality.</p>
+        </div>
+        <span style="font-size: 11px; font-weight: 700; color: #1d4ed8; background: #dbeafe; padding: 4px 10px; border-radius: 20px;">
+            Anonymous Pulse Survey
+        </span>
+    </div>
+
+    <div id="pulseForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 14px;">
+        <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; text-align: center;">
+            <span style="font-size: 12.5px; font-weight: 700; color: #1e293b; display: block; margin-bottom: 6px;">🍲 Mess Food Quality</span>
+            <div style="display: flex; justify-content: center; gap: 8px; font-size: 18px; color: #f59e0b;">
+                <label style="cursor: pointer;"><input type="radio" name="pulse_mess" value="1"> 1★</label>
+                <label style="cursor: pointer;"><input type="radio" name="pulse_mess" value="3"> 3★</label>
+                <label style="cursor: pointer;"><input type="radio" name="pulse_mess" value="5" checked> 5★</label>
+            </div>
+        </div>
+
+        <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; text-align: center;">
+            <span style="font-size: 12.5px; font-weight: 700; color: #1e293b; display: block; margin-bottom: 6px;">📶 Campus Wi-Fi Speed</span>
+            <div style="display: flex; justify-content: center; gap: 8px; font-size: 18px; color: #f59e0b;">
+                <label style="cursor: pointer;"><input type="radio" name="pulse_wifi" value="1"> 1★</label>
+                <label style="cursor: pointer;"><input type="radio" name="pulse_wifi" value="3"> 3★</label>
+                <label style="cursor: pointer;"><input type="radio" name="pulse_wifi" value="5" checked> 5★</label>
+            </div>
+        </div>
+
+        <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; text-align: center;">
+            <span style="font-size: 12.5px; font-weight: 700; color: #1e293b; display: block; margin-bottom: 6px;">🧹 Hostel & Lab Hygiene</span>
+            <div style="display: flex; justify-content: center; gap: 8px; font-size: 18px; color: #f59e0b;">
+                <label style="cursor: pointer;"><input type="radio" name="pulse_clean" value="1"> 1★</label>
+                <label style="cursor: pointer;"><input type="radio" name="pulse_clean" value="3"> 3★</label>
+                <label style="cursor: pointer;"><input type="radio" name="pulse_clean" value="5" checked> 5★</label>
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <span id="pulseStatusMsg" style="font-size: 12px; color: #059669; font-weight: 600;"></span>
+        <button type="button" onclick="submitPulse()" class="btn-primary" style="margin-top: 0; width: auto; font-size: 12px; padding: 6px 18px;">
+            Submit Weekly Rating &rarr;
+        </button>
+    </div>
+</div>
+
+<script>
+function submitPulse() {
+    const mess = document.querySelector('input[name="pulse_mess"]:checked')?.value || 5;
+    const wifi = document.querySelector('input[name="pulse_wifi"]:checked')?.value || 5;
+    const clean = document.querySelector('input[name="pulse_clean"]:checked')?.value || 5;
+
+    fetch("/api/facility-pulse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mess_food_rating: mess, wifi_rating: wifi, cleanliness_rating: clean })
+    })
+    .then(r => r.json())
+    .then(data => {
+        const msg = document.getElementById("pulseStatusMsg");
+        msg.innerText = "✓ " + (data.message || "Submitted successfully!");
+    });
+}
+</script>
+
+{% endblock %}

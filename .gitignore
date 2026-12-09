@@ -1,0 +1,28 @@
+# Python virtual environments & cache
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE & Editor settings
+.vscode/
+.idea/
+
+# Local SQLite databases & backups
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+
+# Scratch / temporary migration & patch scripts
+scratch/
+
+# User uploaded proof/attachments (keep folder structure)
+static/uploads/*
+!static/uploads/.gitkeep
+
+# OS generated files
+Thumbs.db
+.DS_Store
+desktop.ini
