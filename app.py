@@ -57,9 +57,29 @@ def init_db():
                 email TEXT NOT NULL UNIQUE,
                 password TEXT NOT NULL,
                 role TEXT NOT NULL DEFAULT 'student',
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                roll_no TEXT DEFAULT '',
+                department TEXT DEFAULT '',
+                phone TEXT DEFAULT '',
+                course TEXT DEFAULT '',
+                semester TEXT DEFAULT ''
             )
         """)
+
+        existing_user_columns = {
+            row["name"]
+            for row in db.execute("PRAGMA table_info(users)").fetchall()
+        }
+        user_col_defs = {
+            "roll_no": "TEXT DEFAULT ''",
+            "department": "TEXT DEFAULT ''",
+            "phone": "TEXT DEFAULT ''",
+            "course": "TEXT DEFAULT ''",
+            "semester": "TEXT DEFAULT ''"
+        }
+        for col_name, col_type in user_col_defs.items():
+            if col_name not in existing_user_columns:
+                db.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}")
 
         db.execute("""
             CREATE TABLE IF NOT EXISTS complaints (
@@ -106,7 +126,10 @@ def init_db():
             "repair_parts": "TEXT DEFAULT ''",
             "closed_at": "TEXT DEFAULT ''",
             "scheduled_slot": "TEXT DEFAULT ''",
-            "scheduled_date": "TEXT DEFAULT ''"
+            "scheduled_date": "TEXT DEFAULT ''",
+            "closure_otp": "TEXT DEFAULT ''",
+            "otp_verified": "INTEGER DEFAULT 0",
+            "cluster_id": "TEXT DEFAULT ''"
         }
         for col_name, col_type in col_defs.items():
             if col_name not in existing_columns:
@@ -152,6 +175,104 @@ def init_db():
                 channel TEXT NOT NULL DEFAULT 'all',
                 created_at TEXT NOT NULL,
                 FOREIGN KEY(user_id) REFERENCES users(id)
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS technicians (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                specialization TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                active_tickets INTEGER DEFAULT 0,
+                resolved_tickets INTEGER DEFAULT 0,
+                avg_rating REAL DEFAULT 5.0,
+                trade TEXT DEFAULT '',
+                current_load INTEGER DEFAULT 0,
+                completed_tasks INTEGER DEFAULT 0,
+                rating REAL DEFAULT 4.8
+            )
+        """)
+
+        tech_count = db.execute("SELECT COUNT(*) FROM technicians").fetchone()[0]
+        if tech_count == 0:
+            default_technicians = [
+                ("Ramesh Kumar", "Chief Campus Electrician", "+91 98765 43210", 0, 0, 4.8, "Chief Campus Electrician", 0, 0, 4.8),
+                ("Suresh Pal", "Sanitation & Plumbing Lead", "+91 98765 43211", 0, 0, 4.6, "Sanitation & Plumbing Lead", 0, 0, 4.6),
+                ("Vikas Sharma", "Network & IT Lab Engineer", "+91 98765 43212", 0, 0, 4.9, "Network & IT Lab Engineer", 0, 0, 4.9),
+                ("Anita Devi", "Hostel Maintenance Supervisor", "+91 98765 43213", 0, 0, 4.7, "Hostel Maintenance Supervisor", 0, 0, 4.7),
+                ("Mohan Singh", "Campus Carpenter & Furniture", "+91 98765 43214", 0, 0, 4.5, "Campus Carpenter & Furniture", 0, 0, 4.5),
+            ]
+            db.executemany("""
+                INSERT INTO technicians (
+                    name, specialization, phone, active_tickets, resolved_tickets,
+                    avg_rating, trade, current_load, completed_tasks, rating
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, default_technicians)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS lost_and_found (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                type TEXT DEFAULT 'Found',
+                item_name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                location TEXT NOT NULL,
+                description TEXT DEFAULT '',
+                photo TEXT DEFAULT '',
+                contact_phone TEXT DEFAULT '',
+                status TEXT DEFAULT 'Open',
+                claimed_by TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS facility_pulse (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                mess_food_rating INTEGER DEFAULT 4,
+                wifi_rating INTEGER DEFAULT 4,
+                cleanliness_rating INTEGER DEFAULT 4,
+                comments TEXT DEFAULT '',
+                week_str TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS document_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                doc_type TEXT NOT NULL,
+                purpose TEXT NOT NULL,
+                supporting_doc TEXT DEFAULT '',
+                status TEXT DEFAULT 'Pending HOD',
+                hod_remarks TEXT DEFAULT '',
+                hod_approved_by TEXT DEFAULT '',
+                hod_approved_at TEXT DEFAULT '',
+                dean_remarks TEXT DEFAULT '',
+                dean_approved_by TEXT DEFAULT '',
+                dean_approved_at TEXT DEFAULT '',
+                certificate_no TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS campus_broadcasts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                category TEXT DEFAULT 'General',
+                severity TEXT DEFAULT 'info',
+                posted_by TEXT DEFAULT 'Registrar / VC Office',
+                is_active INTEGER DEFAULT 1,
+                created_at TEXT,
+                expires_at TEXT
             )
         """)
 
