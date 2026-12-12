@@ -1057,12 +1057,47 @@ def send_otp_email(to_email, student_name, otp_code, purpose="signup", account_e
 
     mail_from_name = os.environ.get("MAIL_FROM_NAME", "CampusCare AI").strip()
     mail_from = os.environ.get("MAIL_FROM", "").strip()
+    google_script_url = os.environ.get("GOOGLE_SCRIPT_MAIL_URL", "").strip()
+    google_script_secret = os.environ.get("GOOGLE_SCRIPT_SECRET", "").strip()
     brevo_key = os.environ.get("BREVO_API_KEY", "").strip()
     resend_key = os.environ.get("RESEND_API_KEY", "").strip()
     smtp_user = os.environ.get("SMTP_USER", "").strip()
     smtp_pass = os.environ.get("SMTP_PASS", "").strip()
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
     smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+
+    if google_script_url:
+        payload_dict = {
+            "to": to_email,
+            "subject": subject,
+            "body": plain_body,
+            "htmlBody": html_body,
+            "name": mail_from_name,
+        }
+        if google_script_secret:
+            payload_dict["secret"] = google_script_secret
+        payload = json.dumps(payload_dict).encode("utf-8")
+        req = urllib.request.Request(
+            google_script_url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                resp_text = resp.read().decode("utf-8", errors="ignore").strip()
+                if 200 <= resp.status < 300:
+                    try:
+                        parsed = json.loads(resp_text) if resp_text else {}
+                        if isinstance(parsed, dict) and parsed.get("ok") is False:
+                            app.logger.error("Google Apps Script mail error: %s", parsed.get("error"))
+                            return False, "send_failed"
+                    except ValueError:
+                        pass
+                    return True, "google_script"
+        except Exception:
+            app.logger.exception("Google Apps Script OTP email send failed")
+            return False, "send_failed"
 
     if brevo_key and (mail_from or smtp_user):
         sender_email = mail_from or smtp_user
@@ -1222,7 +1257,7 @@ def signup():
                 db.commit()
             if status == "not_configured":
                 flash(
-                    "Email OTP service is not configured yet. Please set BREVO_API_KEY (with MAIL_FROM), RESEND_API_KEY, or SMTP_USER & SMTP_PASS in environment variables.",
+                    "Email OTP service is not configured yet. Please set GOOGLE_SCRIPT_MAIL_URL, BREVO_API_KEY (with MAIL_FROM), RESEND_API_KEY, or SMTP_USER & SMTP_PASS in environment variables.",
                     "warning",
                 )
             else:
@@ -1533,7 +1568,7 @@ def forgot_password():
                 db.commit()
             if status == "not_configured":
                 flash(
-                    "Email OTP service is not configured yet. Please set BREVO_API_KEY (with MAIL_FROM), RESEND_API_KEY, or SMTP_USER & SMTP_PASS in environment variables.",
+                    "Email OTP service is not configured yet. Please set GOOGLE_SCRIPT_MAIL_URL, BREVO_API_KEY (with MAIL_FROM), RESEND_API_KEY, or SMTP_USER & SMTP_PASS in environment variables.",
                     "warning",
                 )
             else:
