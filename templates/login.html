@@ -105,7 +105,7 @@
                     type="email"
                     id="email"
                     name="email"
-                    placeholder="{% if active_role == 'admin' %}admin@svsu.ac.in{% else %}you@example.com{% endif %}"
+                    placeholder="{% if active_role == 'admin' %}Enter admin email{% else %}you@example.com{% endif %}"
                     autocomplete="email"
                     required
                 >
@@ -131,21 +131,6 @@
                 </button>
 
             </form>
-
-            <!-- Admin quick credentials card -->
-            <div id="admin-hint-card" class="admin-hint-box" style="{% if active_role != 'admin' %}display: none;{% endif %}">
-                <div class="admin-hint-header">
-                    <span>🛡️</span>
-                    <strong>Default Administrator Account:</strong>
-                </div>
-                <div class="admin-hint-details">
-                    <div>Email: <code>admin@svsu.ac.in</code></div>
-                    <div>Password: <code>admin123</code></div>
-                </div>
-                <button type="button" class="btn-fill-admin" onclick="fillAdminCredentials()">
-                    ⚡ One-Click Fill Admin Login
-                </button>
-            </div>
 
             <!-- Student signup section -->
             <div id="student-signup-section" style="{% if active_role == 'admin' %}display: none;{% endif %}">
@@ -179,7 +164,6 @@ function switchRole(role) {
     const emailLabel = document.getElementById("email-label");
     const emailInput = document.getElementById("email");
     const submitBtnText = document.getElementById("submit-btn-text");
-    const adminHint = document.getElementById("admin-hint-card");
     const studentSignup = document.getElementById("student-signup-section");
 
     if (role === "admin") {
@@ -194,10 +178,9 @@ function switchRole(role) {
         if (headingDesc) headingDesc.textContent = "Sign in with administrative credentials to manage complaints.";
         if (emailLabel) emailLabel.textContent = "Admin Email Address";
         if (emailInput) {
-            emailInput.placeholder = "admin@svsu.ac.in";
+            emailInput.placeholder = "Enter admin email";
         }
         if (submitBtnText) submitBtnText.textContent = "Sign In as Administrator";
-        if (adminHint) adminHint.style.display = "block";
         if (studentSignup) studentSignup.style.display = "none";
     } else {
         adminBtn.classList.remove("active");
@@ -214,17 +197,8 @@ function switchRole(role) {
             emailInput.placeholder = "you@example.com";
         }
         if (submitBtnText) submitBtnText.textContent = "Sign In as Student";
-        if (adminHint) adminHint.style.display = "none";
         if (studentSignup) studentSignup.style.display = "block";
     }
-}
-
-function fillAdminCredentials() {
-    switchRole("admin");
-    const emailInput = document.getElementById("email");
-    const passwordInput = document.getElementById("password");
-    if (emailInput) emailInput.value = "admin@svsu.ac.in";
-    if (passwordInput) passwordInput.value = "admin123";
 }
 </script>
 

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Student Email OTP | CampusCare AI{% endblock %}
+
+{% block auth_content %}
+
+<div class="auth-page">
+
+    <div class="auth-left">
+
+        <a href="{{ url_for('login') }}" class="auth-brand">
+            <span class="brand-icon"></span>
+            <span>
+                <strong>CampusCare AI</strong>
+                <small>UNIVERSITY COMPLAINT PORTAL</small>
+            </span>
+        </a>
+
+        <div class="auth-hero">
+
+            <div class="hero-badge">EMAIL VERIFICATION</div>
+
+            <h1>Verify Your<br>
+                <span>Student Email.</span>
+            </h1>
+
+            <p>
+                Enter the 6-digit One-Time Password sent to your email address
+                to activate your CampusCare AI student account.
+            </p>
+
+            <div class="feature-item">
+                <span class="feature-icon">✓</span>
+                6-digit time-limited verification code
+            </div>
+
+            <div class="feature-item">
+                <span class="feature-icon">✓</span>
+                Valid for 10 minutes
+            </div>
+
+            <div class="feature-item">
+                <span class="feature-icon">✓</span>
+                Prevents unauthorized account creation
+            </div>
+
+        </div>
+
+        <div class="auth-university">
+            Shri Vishwakarma Skill University<br>
+            <span>Dudhola, Palwal, Haryana</span>
+        </div>
+
+    </div>
+
+    <div class="auth-right">
+
+        <div class="auth-card">
+
+            <div class="auth-heading">
+                <div class="auth-icon">✉️</div>
+                <h2>Enter Verification OTP</h2>
+                <p>We sent a 6-digit code to <strong>{{ email }}</strong></p>
+            </div>
+
+            {% if demo_otp %}
+            <div style="background: #eff6ff; border: 1px dashed #3b82f6; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; color: #1e40af;">
+                Demo OTP Mode Active: <strong>{{ demo_otp }}</strong>
+            </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('verify_signup_otp') }}">
+
+                <label for="otp">6-Digit OTP Code *</label>
+                <input
+                    type="text"
+                    id="otp"
+                    name="otp"
+                    inputmode="numeric"
+                    pattern="[0-9]{6}"
+                    maxlength="6"
+                    placeholder="Enter 6-digit OTP"
+                    autocomplete="one-time-code"
+                    style="text-align: center; letter-spacing: 6px; font-size: 20px; font-weight: 700;"
+                    required
+                    autofocus
+                >
+
+                <button type="submit" class="btn-primary" style="margin-top: 16px;">
+                    Verify OTP & Create Account →
+                </button>
+
+            </form>
+
+            <form method="POST" action="{{ url_for('resend_signup_otp') }}" style="margin-top: 12px;">
+                <button type="submit" class="btn-secondary" style="width: 100%;">
+                    ↻ Resend OTP
+                </button>
+            </form>
+
+            <p class="auth-switch">
+                Entered the wrong email?
+                <a href="{{ url_for('signup') }}">Go back to Sign Up</a>
+            </p>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

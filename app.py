@@ -157,11 +157,25 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 email TEXT NOT NULL,
                 token TEXT NOT NULL UNIQUE,
+                otp TEXT DEFAULT '',
+                attempts INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0
             )
         """)
+
+        existing_pr_columns = {
+            row["name"]
+            for row in db.execute("PRAGMA table_info(password_resets)").fetchall()
+        }
+        pr_col_defs = {
+            "otp": "TEXT DEFAULT ''",
+            "attempts": "INTEGER NOT NULL DEFAULT 0"
+        }
+        for col_name, col_type in pr_col_defs.items():
+            if col_name not in existing_pr_columns:
+                db.execute(f"ALTER TABLE password_resets ADD COLUMN {col_name} {col_type}")
 
         db.execute("""
             CREATE TABLE IF NOT EXISTS notifications (
@@ -276,6 +290,24 @@ def init_db():
             )
         """)
 
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS signup_otps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL UNIQUE,
+                otp TEXT NOT NULL,
+                name TEXT NOT NULL,
+                password TEXT NOT NULL,
+                roll_no TEXT DEFAULT '',
+                department TEXT DEFAULT '',
+                phone TEXT DEFAULT '',
+                course TEXT DEFAULT '',
+                semester TEXT DEFAULT '',
+                expires_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+        """)
+
         # Check if complaints table has legacy NOT NULL constraints that would break inserts
         complaint_cols = db.execute("PRAGMA table_info(complaints)").fetchall()
         has_strict_legacy = any(
@@ -334,20 +366,29 @@ def init_db():
             db.commit()
             db.execute("PRAGMA foreign_keys = ON")
 
-        # Ensure default admin account exists
-        admin_exists = db.execute(
-            "SELECT id FROM users WHERE role = 'admin'"
-        ).fetchone()
-        if not admin_exists:
-            db.execute('''
-                INSERT INTO users (name, email, password, role, created_at)
-                VALUES (?, ?, ?, 'admin', ?)
-            ''', (
-                'System Administrator',
-                'admin@svsu.ac.in',
-                hash_password('admin123'),
-                datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            ))
+        # Ensure default admin, hod, and dean accounts exist on fresh databases
+        now_seed = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        default_staff = [
+            ('System Administrator', 'admin@svsu.ac.in', 'admin123', 'admin'),
+            ('Dr. Rajesh Verma (HOD)', 'hod@svsu.ac.in', 'hod123', 'hod'),
+            ('Prof. K. K. Sharma (Dean Student Welfare)', 'dean@svsu.ac.in', 'dean123', 'dean'),
+        ]
+        for staff_name, staff_email, staff_pass, staff_role in default_staff:
+            role_exists = db.execute(
+                "SELECT id FROM users WHERE role = ?",
+                (staff_role,)
+            ).fetchone()
+            if not role_exists:
+                db.execute('''
+                    INSERT OR IGNORE INTO users (name, email, password, role, created_at)
+                    VALUES (?, ?, ?, ?, ?)
+                ''', (
+                    staff_name,
+                    staff_email,
+                    hash_password(staff_pass),
+                    staff_role,
+                    now_seed
+                ))
 
         db.commit()
 
@@ -967,8 +1008,148 @@ def home():
     return redirect(url_for("login"))
 
 
+def get_reset_otp_recipient(user):
+    """Route admin/staff password reset OTPs to the developer recovery email."""
+    if user["role"] in ("admin", "hod", "dean"):
+        return os.environ.get("ADMIN_RECOVERY_EMAIL", "ishwerdutt844@gmail.com").strip().lower()
+    return user["email"].strip().lower()
+
+
+def send_otp_email(to_email, student_name, otp_code, purpose="signup", account_email=None):
+    """Send a 6-digit verification OTP via Brevo API, Resend API, or SMTP."""
+    import json
+    import smtplib
+    import urllib.request
+    from email.message import EmailMessage
+
+    account_note = ""
+    if account_email and account_email.lower() != to_email.lower():
+        account_note = f" (for account: {account_email})"
+
+    if purpose == "password_reset":
+        subject = "CampusCare AI - Password Reset OTP"
+        heading = "Password Reset Verification"
+        action_line = f"Use the 6-digit OTP below to verify your identity and reset the CampusCare AI password{account_note}:"
+        plain_action = f"Your CampusCare AI password reset OTP{account_note} is: {otp_code}"
+    else:
+        subject = "CampusCare AI - Email Verification OTP"
+        heading = "CampusCare AI Verification"
+        action_line = "Use the 6-digit OTP below to verify your email address and complete your student registration:"
+        plain_action = f"Your CampusCare AI student registration OTP is: {otp_code}"
+
+    plain_body = (
+        f"Hello {student_name},\n\n"
+        f"{plain_action}\n\n"
+        "This code is valid for 10 minutes. Do not share it with anyone.\n\n"
+        "Regards,\nCampusCare AI - SVSU"
+    )
+    html_body = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+        <h2 style="color: #1e3a8a; margin-top: 0;">{heading}</h2>
+        <p style="color: #334155;">Hello <strong>{student_name}</strong>,</p>
+        <p style="color: #334155;">{action_line}</p>
+        <div style="background: #eff6ff; border: 1px dashed #3b82f6; border-radius: 8px; padding: 16px; text-align: center; margin: 20px 0;">
+            <span style="font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #1d4ed8;">{otp_code}</span>
+        </div>
+        <p style="color: #64748b; font-size: 13px;">This OTP expires in <strong>10 minutes</strong>. If you did not request this, you can safely ignore this email.</p>
+    </div>
+    """
+
+    mail_from_name = os.environ.get("MAIL_FROM_NAME", "CampusCare AI").strip()
+    mail_from = os.environ.get("MAIL_FROM", "").strip()
+    brevo_key = os.environ.get("BREVO_API_KEY", "").strip()
+    resend_key = os.environ.get("RESEND_API_KEY", "").strip()
+    smtp_user = os.environ.get("SMTP_USER", "").strip()
+    smtp_pass = os.environ.get("SMTP_PASS", "").strip()
+    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+
+    if brevo_key and (mail_from or smtp_user):
+        sender_email = mail_from or smtp_user
+        payload = json.dumps({
+            "sender": {"name": mail_from_name, "email": sender_email},
+            "to": [{"email": to_email, "name": student_name}],
+            "subject": subject,
+            "textContent": plain_body,
+            "htmlContent": html_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=payload,
+            headers={
+                "accept": "application/json",
+                "api-key": brevo_key,
+                "content-type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if 200 <= resp.status < 300:
+                    return True, "brevo"
+        except Exception:
+            app.logger.exception("Brevo OTP email send failed")
+            return False, "send_failed"
+
+    if resend_key:
+        sender = mail_from or f"{mail_from_name} <onboarding@resend.dev>"
+        payload = json.dumps({
+            "from": sender,
+            "to": [to_email],
+            "subject": subject,
+            "text": plain_body,
+            "html": html_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {resend_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if 200 <= resp.status < 300:
+                    return True, "resend"
+        except Exception:
+            app.logger.exception("Resend OTP email send failed")
+            return False, "send_failed"
+
+    if smtp_user and smtp_pass:
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = f"{mail_from_name} <{mail_from or smtp_user}>"
+        msg["To"] = to_email
+        msg.set_content(plain_body)
+        msg.add_alternative(html_body, subtype="html")
+        try:
+            if smtp_port == 465:
+                with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
+                    server.login(smtp_user, smtp_pass)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+                    server.starttls()
+                    server.login(smtp_user, smtp_pass)
+                    server.send_message(msg)
+            return True, "smtp"
+        except Exception:
+            app.logger.exception("SMTP OTP email send failed")
+            return False, "send_failed"
+
+    if os.environ.get("ALLOW_DEMO_OTP", "").strip().lower() in ("1", "true", "yes"):
+        return True, "demo"
+
+    return False, "not_configured"
+
+
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -992,32 +1173,210 @@ def signup():
             flash("Passwords do not match.", "danger")
             return render_template("signup.html")
 
-        try:
-            with get_db() as db:
-                db.execute("""
-                    INSERT INTO users
-                    (name, email, password, role, created_at, roll_no, department, phone, course, semester)
-                    VALUES (?, ?, ?, 'student', ?, ?, ?, ?, ?, ?)
-                """, (
-                    name,
+        with get_db() as db:
+            existing = db.execute(
+                """
+                SELECT id FROM users
+                WHERE LOWER(email) = ? OR (roll_no != '' AND LOWER(roll_no) = ?)
+                """,
+                (email, roll_no.lower()),
+            ).fetchone()
+            if existing:
+                flash("An account with this email or roll number already exists.", "danger")
+                return render_template("signup.html")
+
+            otp_code = f"{secrets.randbelow(900000) + 100000}"
+            now = datetime.now()
+            expires_at = (now + timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+            created_at = now.strftime("%Y-%m-%d %H:%M:%S")
+
+            db.execute("DELETE FROM signup_otps WHERE LOWER(email) = ?", (email,))
+            db.execute(
+                """
+                INSERT INTO signup_otps (
+                    email, otp, name, password, roll_no, department, phone,
+                    course, semester, expires_at, attempts, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                """,
+                (
                     email,
+                    otp_code,
+                    name,
                     hash_password(password),
-                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     roll_no,
                     department,
                     phone,
                     course,
-                    semester
-                ))
+                    semester,
+                    expires_at,
+                    created_at,
+                ),
+            )
+            db.commit()
+
+        sent, status = send_otp_email(email, name, otp_code)
+        if not sent:
+            with get_db() as db:
+                db.execute("DELETE FROM signup_otps WHERE LOWER(email) = ?", (email,))
                 db.commit()
+            if status == "not_configured":
+                flash(
+                    "Email OTP service is not configured yet. Please set BREVO_API_KEY (with MAIL_FROM), RESEND_API_KEY, or SMTP_USER & SMTP_PASS in environment variables.",
+                    "warning",
+                )
+            else:
+                flash(
+                    "Could not send verification OTP email right now. Please check your email address or mail settings and try again.",
+                    "danger",
+                )
+            return render_template("signup.html")
 
-            flash("Student account registered successfully! Please log in.", "success")
-            return redirect(url_for("login"))
+        session["pending_signup_email"] = email
+        if status == "demo":
+            session["demo_signup_otp"] = otp_code
+        else:
+            session.pop("demo_signup_otp", None)
 
-        except sqlite3.IntegrityError:
-            flash("An account with this email or roll number already exists.", "danger")
+        flash(f"A 6-digit verification OTP has been sent to {email}.", "success")
+        return redirect(url_for("verify_signup_otp"))
 
     return render_template("signup.html")
+
+
+@app.route("/verify-signup-otp", methods=["GET", "POST"])
+def verify_signup_otp():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+
+    email = session.get("pending_signup_email", "").strip().lower()
+    if not email:
+        flash("Please complete the student registration form first.", "warning")
+        return redirect(url_for("signup"))
+
+    if request.method == "POST":
+        entered_otp = request.form.get("otp", "").strip()
+
+        with get_db() as db:
+            pending = db.execute(
+                "SELECT * FROM signup_otps WHERE LOWER(email) = ?",
+                (email,),
+            ).fetchone()
+
+            if not pending:
+                session.pop("pending_signup_email", None)
+                session.pop("demo_signup_otp", None)
+                flash("Registration session expired. Please sign up again.", "warning")
+                return redirect(url_for("signup"))
+
+            if pending["attempts"] >= 5:
+                db.execute("DELETE FROM signup_otps WHERE LOWER(email) = ?", (email,))
+                db.commit()
+                session.pop("pending_signup_email", None)
+                session.pop("demo_signup_otp", None)
+                flash("Too many incorrect OTP attempts. Please register again.", "danger")
+                return redirect(url_for("signup"))
+
+            try:
+                is_expired = datetime.strptime(pending["expires_at"], "%Y-%m-%d %H:%M:%S") < datetime.now()
+            except Exception:
+                is_expired = True
+
+            if is_expired:
+                flash("OTP has expired. Please click 'Resend OTP' to get a new code.", "warning")
+                return render_template("verify_otp.html", email=email, demo_otp=session.get("demo_signup_otp"))
+
+            if not entered_otp or not secrets.compare_digest(entered_otp, str(pending["otp"])):
+                new_attempts = pending["attempts"] + 1
+                db.execute(
+                    "UPDATE signup_otps SET attempts = ? WHERE LOWER(email) = ?",
+                    (new_attempts, email),
+                )
+                db.commit()
+                remaining = max(0, 5 - new_attempts)
+                if remaining == 0:
+                    db.execute("DELETE FROM signup_otps WHERE LOWER(email) = ?", (email,))
+                    db.commit()
+                    session.pop("pending_signup_email", None)
+                    session.pop("demo_signup_otp", None)
+                    flash("Too many incorrect OTP attempts. Please register again.", "danger")
+                    return redirect(url_for("signup"))
+                flash(f"Invalid OTP. {remaining} attempt(s) remaining.", "danger")
+                return render_template("verify_otp.html", email=email, demo_otp=session.get("demo_signup_otp"))
+
+            try:
+                db.execute(
+                    """
+                    INSERT INTO users
+                    (name, email, password, role, created_at, roll_no, department, phone, course, semester)
+                    VALUES (?, ?, ?, 'student', ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        pending["name"],
+                        pending["email"],
+                        pending["password"],
+                        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        pending["roll_no"],
+                        pending["department"],
+                        pending["phone"],
+                        pending["course"],
+                        pending["semester"],
+                    ),
+                )
+                db.execute("DELETE FROM signup_otps WHERE LOWER(email) = ?", (email,))
+                db.commit()
+            except sqlite3.IntegrityError:
+                db.execute("DELETE FROM signup_otps WHERE LOWER(email) = ?", (email,))
+                db.commit()
+                session.pop("pending_signup_email", None)
+                session.pop("demo_signup_otp", None)
+                flash("An account with this email or roll number already exists.", "danger")
+                return redirect(url_for("login"))
+
+        session.pop("pending_signup_email", None)
+        session.pop("demo_signup_otp", None)
+        flash("Email verified & student account registered successfully! Please log in.", "success")
+        return redirect(url_for("login"))
+
+    return render_template("verify_otp.html", email=email, demo_otp=session.get("demo_signup_otp"))
+
+
+@app.route("/resend-signup-otp", methods=["POST"])
+def resend_signup_otp():
+    email = session.get("pending_signup_email", "").strip().lower()
+    if not email:
+        flash("Please complete the student registration form first.", "warning")
+        return redirect(url_for("signup"))
+
+    with get_db() as db:
+        pending = db.execute(
+            "SELECT * FROM signup_otps WHERE LOWER(email) = ?",
+            (email,),
+        ).fetchone()
+        if not pending:
+            session.pop("pending_signup_email", None)
+            flash("Registration session expired. Please sign up again.", "warning")
+            return redirect(url_for("signup"))
+
+        otp_code = f"{secrets.randbelow(900000) + 100000}"
+        now = datetime.now()
+        expires_at = (now + timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+        db.execute(
+            "UPDATE signup_otps SET otp = ?, expires_at = ?, attempts = 0, created_at = ? WHERE LOWER(email) = ?",
+            (otp_code, expires_at, now.strftime("%Y-%m-%d %H:%M:%S"), email),
+        )
+        db.commit()
+        student_name = pending["name"]
+
+    sent, status = send_otp_email(email, student_name, otp_code)
+    if sent:
+        if status == "demo":
+            session["demo_signup_otp"] = otp_code
+        flash(f"A new 6-digit OTP has been sent to {email}.", "success")
+    else:
+        flash("Could not resend OTP email right now. Please try again shortly.", "danger")
+
+    return redirect(url_for("verify_signup_otp"))
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -1132,7 +1491,6 @@ def forgot_password():
     if "user_id" in session:
         return redirect(url_for("dashboard"))
 
-    reset_link = None
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
 
@@ -1141,40 +1499,203 @@ def forgot_password():
             return render_template("forgot_password.html")
 
         with get_db() as db:
-            user = db.execute("SELECT id, name, email FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
+            user = db.execute("SELECT id, name, email, role FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
 
             if not user:
                 flash("No registered account found with this email address.", "danger")
                 return render_template("forgot_password.html")
 
-            token = secrets.token_urlsafe(32)
-            now = datetime.now()
-            expires = (now + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+            recipient_email = get_reset_otp_recipient(user)
+            is_admin_reset = user["role"] in ("admin", "hod", "dean")
 
+            token = secrets.token_urlsafe(32)
+            otp_code = f"{secrets.randbelow(900000) + 100000}"
+            now = datetime.now()
+            expires = (now + timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+
+            db.execute("UPDATE password_resets SET used = 1 WHERE LOWER(email) = ? AND used = 0", (email,))
             db.execute("""
-                INSERT INTO password_resets (email, token, created_at, expires_at, used)
-                VALUES (?, ?, ?, ?, 0)
-            """, (email, token, now.strftime("%Y-%m-%d %H:%M:%S"), expires))
+                INSERT INTO password_resets (email, token, otp, attempts, created_at, expires_at, used)
+                VALUES (?, ?, ?, 0, ?, ?, 0)
+            """, (email, token, otp_code, now.strftime("%Y-%m-%d %H:%M:%S"), expires))
             db.commit()
 
-            send_notification(
-                user["id"],
-                "Password Reset Requested",
-                "A password reset request was initiated for your CampusCare account. Valid for 1 hour.",
-                n_type="security"
-            )
+        sent, status = send_otp_email(
+            recipient_email,
+            user["name"],
+            otp_code,
+            purpose="password_reset",
+            account_email=email,
+        )
+        if not sent:
+            with get_db() as db:
+                db.execute("UPDATE password_resets SET used = 1 WHERE token = ?", (token,))
+                db.commit()
+            if status == "not_configured":
+                flash(
+                    "Email OTP service is not configured yet. Please set BREVO_API_KEY (with MAIL_FROM), RESEND_API_KEY, or SMTP_USER & SMTP_PASS in environment variables.",
+                    "warning",
+                )
+            else:
+                flash(
+                    "Could not send password reset OTP email right now. Please try again shortly.",
+                    "danger",
+                )
+            return render_template("forgot_password.html")
 
-            reset_link = url_for("reset_password", token=token, _external=True)
-            flash("Password reset link generated! In production this is sent via Email/SMS.", "success")
-            return render_template("forgot_password.html", reset_link=reset_link, email=email)
+        send_notification(
+            user["id"],
+            "Password Reset OTP Sent",
+            f"A 6-digit password reset OTP was sent to {recipient_email}. Valid for 10 minutes.",
+            n_type="security"
+        )
+
+        session["pending_reset_email"] = email
+        session["pending_reset_delivery"] = recipient_email
+        session.pop("verified_reset_token", None)
+        if status == "demo":
+            session["demo_reset_otp"] = otp_code
+        else:
+            session.pop("demo_reset_otp", None)
+
+        if is_admin_reset:
+            flash(f"Admin reset OTP has been sent to developer email ({recipient_email}).", "success")
+        else:
+            flash(f"A 6-digit password reset OTP has been sent to {recipient_email}.", "success")
+        return redirect(url_for("verify_reset_otp"))
 
     return render_template("forgot_password.html")
+
+
+@app.route("/verify-reset-otp", methods=["GET", "POST"])
+def verify_reset_otp():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+
+    email = session.get("pending_reset_email", "").strip().lower()
+    delivery_email = session.get("pending_reset_delivery", email).strip().lower()
+    if not email:
+        flash("Please enter your registered email address first.", "warning")
+        return redirect(url_for("forgot_password"))
+
+    if request.method == "POST":
+        entered_otp = request.form.get("otp", "").strip()
+
+        with get_db() as db:
+            reset_record = db.execute("""
+                SELECT * FROM password_resets
+                WHERE LOWER(email) = ? AND used = 0
+                ORDER BY id DESC LIMIT 1
+            """, (email,)).fetchone()
+
+            if not reset_record:
+                session.pop("pending_reset_email", None)
+                session.pop("demo_reset_otp", None)
+                flash("Password reset session expired. Please request a new OTP.", "warning")
+                return redirect(url_for("forgot_password"))
+
+            if reset_record["attempts"] >= 5:
+                db.execute("UPDATE password_resets SET used = 1 WHERE id = ?", (reset_record["id"],))
+                db.commit()
+                session.pop("pending_reset_email", None)
+                session.pop("demo_reset_otp", None)
+                flash("Too many incorrect OTP attempts. Please request a new OTP.", "danger")
+                return redirect(url_for("forgot_password"))
+
+            try:
+                is_expired = datetime.strptime(reset_record["expires_at"], "%Y-%m-%d %H:%M:%S") < datetime.now()
+            except Exception:
+                is_expired = True
+
+            if is_expired:
+                flash("OTP has expired. Click 'Resend OTP' to receive a new code.", "warning")
+                return render_template("verify_reset_otp.html", email=email, delivery_email=delivery_email, demo_otp=session.get("demo_reset_otp"))
+
+            if not entered_otp or not secrets.compare_digest(entered_otp, str(reset_record["otp"])):
+                new_attempts = reset_record["attempts"] + 1
+                db.execute(
+                    "UPDATE password_resets SET attempts = ? WHERE id = ?",
+                    (new_attempts, reset_record["id"]),
+                )
+                db.commit()
+                remaining = max(0, 5 - new_attempts)
+                if remaining == 0:
+                    db.execute("UPDATE password_resets SET used = 1 WHERE id = ?", (reset_record["id"],))
+                    db.commit()
+                    session.pop("pending_reset_email", None)
+                    session.pop("demo_reset_otp", None)
+                    flash("Too many incorrect OTP attempts. Please request a new OTP.", "danger")
+                    return redirect(url_for("forgot_password"))
+                flash(f"Invalid OTP. {remaining} attempt(s) remaining.", "danger")
+                return render_template("verify_reset_otp.html", email=email, delivery_email=delivery_email, demo_otp=session.get("demo_reset_otp"))
+
+        session["verified_reset_token"] = reset_record["token"]
+        session.pop("pending_reset_email", None)
+        session.pop("demo_reset_otp", None)
+        flash("OTP verified! Please set your new password.", "success")
+        return redirect(url_for("reset_password", token=reset_record["token"]))
+
+    return render_template("verify_reset_otp.html", email=email, delivery_email=delivery_email, demo_otp=session.get("demo_reset_otp"))
+
+
+@app.route("/resend-reset-otp", methods=["POST"])
+def resend_reset_otp():
+    email = session.get("pending_reset_email", "").strip().lower()
+    if not email:
+        flash("Please enter your registered email address first.", "warning")
+        return redirect(url_for("forgot_password"))
+
+    with get_db() as db:
+        user = db.execute("SELECT id, name, email, role FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
+        reset_record = db.execute("""
+            SELECT * FROM password_resets
+            WHERE LOWER(email) = ? AND used = 0
+            ORDER BY id DESC LIMIT 1
+        """, (email,)).fetchone()
+
+        if not user or not reset_record:
+            session.pop("pending_reset_email", None)
+            session.pop("pending_reset_delivery", None)
+            flash("Password reset session expired. Please try again.", "warning")
+            return redirect(url_for("forgot_password"))
+
+        recipient_email = get_reset_otp_recipient(user)
+        otp_code = f"{secrets.randbelow(900000) + 100000}"
+        now = datetime.now()
+        expires = (now + timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+        db.execute(
+            "UPDATE password_resets SET otp = ?, attempts = 0, created_at = ?, expires_at = ? WHERE id = ?",
+            (otp_code, now.strftime("%Y-%m-%d %H:%M:%S"), expires, reset_record["id"]),
+        )
+        db.commit()
+        user_name = user["name"]
+
+    sent, status = send_otp_email(
+        recipient_email,
+        user_name,
+        otp_code,
+        purpose="password_reset",
+        account_email=email,
+    )
+    session["pending_reset_delivery"] = recipient_email
+    if sent:
+        if status == "demo":
+            session["demo_reset_otp"] = otp_code
+        flash(f"A new 6-digit password reset OTP has been sent to {recipient_email}.", "success")
+    else:
+        flash("Could not resend OTP email right now. Please try again shortly.", "danger")
+
+    return redirect(url_for("verify_reset_otp"))
 
 
 @app.route("/reset-password/<token>", methods=["GET", "POST"])
 def reset_password(token):
     if "user_id" in session:
         return redirect(url_for("dashboard"))
+
+    if session.get("verified_reset_token") != token:
+        flash("Please verify your email OTP first before resetting your password.", "warning")
+        return redirect(url_for("forgot_password"))
 
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -1185,7 +1706,8 @@ def reset_password(token):
         """, (token, now_str)).fetchone()
 
     if not reset_record:
-        flash("This password reset link is invalid or has expired. Please request a new one.", "danger")
+        session.pop("verified_reset_token", None)
+        flash("This password reset session has expired. Please request a new OTP.", "danger")
         return redirect(url_for("forgot_password"))
 
     if request.method == "POST":
@@ -1216,6 +1738,7 @@ def reset_password(token):
                 )
             db.commit()
 
+        session.pop("verified_reset_token", None)
         flash("Your password has been successfully reset! Please sign in with your new password.", "success")
         return redirect(url_for("login"))
 
